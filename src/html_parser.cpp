@@ -10,13 +10,22 @@
 #include "utils.h"
 
 // Qt include.
+#include <QQueue>
 #include <QSet>
 
 namespace MD
 {
 
+class HTMLParserPrivate
+{
+public:
+    int m_rule = -1;
+    QSharedPointer<RawHtml> m_html;
+};
+
 HTMLParser::HTMLParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new HTMLParserPrivate)
 {
 }
 
@@ -35,9 +44,9 @@ BlockState HTMLParser::check(Line &currentLine,
     skipSpaces(currentLine);
 
     if (ctx.isInIndent(currentLine.column())) {
-        m_rule = htmlTagRule(currentLine);
+        m_d->m_rule = htmlTagRule(currentLine);
 
-        if (m_rule == 7
+        if (m_d->m_rule == 7
             && ctx.parent()->children().back().block()
             && dynamic_cast<ParagraphParser *>(ctx.parent()->children().back().block())) {
             currentLine.restoreState();
@@ -45,12 +54,12 @@ BlockState HTMLParser::check(Line &currentLine,
             return BlockState::None;
         }
 
-        if (m_rule != -1) {
-            const auto closed = isClosed(currentLine, m_rule, true);
+        if (m_d->m_rule != -1) {
+            const auto closed = isClosed(currentLine, m_d->m_rule, true);
 
             currentLine.nextChar();
 
-            if (!(m_rule == 7 && !isEmptyLine(currentLine))) {
+            if (!(m_d->m_rule == 7 && !isEmptyLine(currentLine))) {
                 if (checkWithoutProcessing) {
                     currentLine.restoreState();
                 } else {
@@ -82,7 +91,7 @@ BlockState HTMLParser::continueCheck(Line &currentLine,
 {
     currentLine.saveState();
 
-    if (isClosed(currentLine, m_rule, false)) {
+    if (isClosed(currentLine, m_d->m_rule, false)) {
         currentLine.skip();
 
         ctx.setNotFinished(false);
@@ -104,29 +113,29 @@ BlockState HTMLParser::process(Line &currentLine,
                                const QString &,
                                QStringList &)
 {
-    if (!m_html) {
+    if (!m_d->m_html) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
             return BlockState::NotStartedYet;
         }
 
-        m_html = QSharedPointer<RawHtml>::create();
-        m_html->setStartColumn(currentLine.position());
-        m_html->setStartLine(currentLine.lineNumber());
-        m_html->setEndColumn(currentLine.length() - 1);
-        m_html->setEndLine(currentLine.lineNumber());
-        ctx.setItem(m_html.get());
+        m_d->m_html = QSharedPointer<RawHtml>::create();
+        m_d->m_html->setStartColumn(currentLine.position());
+        m_d->m_html->setStartLine(currentLine.lineNumber());
+        m_d->m_html->setEndColumn(currentLine.length() - 1);
+        m_d->m_html->setEndLine(currentLine.lineNumber());
+        ctx.setItem(m_d->m_html.get());
 
-        m_html->setText(currentLine.slicedCopy(currentLine.position()));
+        m_d->m_html->setText(currentLine.slicedCopy(currentLine.position()));
 
         skipSpaces(currentLine);
 
-        m_rule = htmlTagRule(currentLine);
+        m_d->m_rule = htmlTagRule(currentLine);
 
-        const auto closed = isClosed(currentLine, m_rule, true);
+        const auto closed = isClosed(currentLine, m_d->m_rule, true);
 
-        parent->appendItem(m_html);
+        parent->appendItem(m_d->m_html);
 
         ctx.setNotFinished(true);
 
@@ -140,13 +149,13 @@ BlockState HTMLParser::process(Line &currentLine,
     } else {
         const auto data = currentLine.slicedCopy(currentLine.position());
 
-        if ((m_rule >= 6 && !data.simplified().isEmpty()) || m_rule < 6) {
-            m_html->setEndColumn(currentLine.length() ? currentLine.length() - 1 : 0);
-            m_html->setEndLine(currentLine.lineNumber());
-            m_html->setText(m_html->text() + s_newLineChar + data);
+        if ((m_d->m_rule >= 6 && !data.simplified().isEmpty()) || m_d->m_rule < 6) {
+            m_d->m_html->setEndColumn(currentLine.length() ? currentLine.length() - 1 : 0);
+            m_d->m_html->setEndLine(currentLine.lineNumber());
+            m_d->m_html->setText(m_d->m_html->text() + s_newLineChar + data);
         }
 
-        if (isClosed(currentLine, m_rule, false)) {
+        if (isClosed(currentLine, m_d->m_rule, false)) {
             reset(ctx);
 
             currentLine.skip();
@@ -169,8 +178,8 @@ void HTMLParser::reset(Context &ctx)
 
 void HTMLParser::resetOnAllContexts()
 {
-    m_rule = -1;
-    m_html.reset();
+    m_d->m_rule = -1;
+    m_d->m_html.reset();
 }
 
 bool HTMLParser::canBeLazyLine(Line &,
@@ -178,7 +187,7 @@ bool HTMLParser::canBeLazyLine(Line &,
                                QSharedPointer<Document>,
                                Context &) const
 {
-    return (m_rule == 7);
+    return (m_d->m_rule == 7);
 }
 
 bool HTMLParser::mayBreakParagraph(Line &,
@@ -186,7 +195,7 @@ bool HTMLParser::mayBreakParagraph(Line &,
                                    QSharedPointer<Document>,
                                    Context &) const
 {
-    return (m_rule < 7);
+    return (m_d->m_rule < 7);
 }
 
 } /* namespace MD */

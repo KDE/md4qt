@@ -9,6 +9,7 @@
 // md4qt include.
 #include "block_parser.h"
 #include "doc.h"
+#include "md4qt_export.h"
 
 namespace MD
 {
@@ -17,6 +18,8 @@ namespace MD
 // YAMLHeader
 //
 
+class YAMLHeaderPrivate;
+
 /*!
  * \class MD::YAMLHeader
  * \inmodule md4qt
@@ -24,7 +27,7 @@ namespace MD
  *
  * \brief YAML header item in the document.
  */
-class YAMLHeader : public Item
+class MD4QT_EXPORT YAMLHeader : public Item
 {
 public:
     YAMLHeader();
@@ -45,56 +48,38 @@ public:
     /*!
      * Returns YAML content.
      */
-    inline const QString &yaml() const
-    {
-        return m_yaml;
-    }
+    const QString &yaml() const;
 
     /*!
      * Set YAML content.
      *
      * \a y YAML content.
      */
-    inline void setYaml(const QString &y)
-    {
-        m_yaml = y;
-    }
+    void setYaml(const QString &y);
 
     /*!
      * Returns start delimiter position.
      */
-    inline const WithPosition &startDelim() const
-    {
-        return m_startDelim;
-    }
+    const WithPosition &startDelim() const;
 
     /*!
      * Set start delimiter position.
      *
      * \a p Position.
      */
-    inline void setStartDelim(const WithPosition &p)
-    {
-        m_startDelim = p;
-    }
+    void setStartDelim(const WithPosition &p);
 
     /*!
      * Returns end delimiter position.
      */
-    inline const WithPosition &endDelim() const
-    {
-        return m_endDelim;
-    }
+    const WithPosition &endDelim() const;
 
     /*!
      * Set end delimiter position.
      *
      * \a p Position.
      */
-    inline void setEndDelim(const WithPosition &p)
-    {
-        m_endDelim = p;
-    }
+    void setEndDelim(const WithPosition &p);
 
     /*!
      * Serialise item into Markdown.
@@ -107,23 +92,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * YAML content.
-     */
-    QString m_yaml;
-    /*!
-     * Start delimiter of YAML block.
-     */
-    WithPosition m_startDelim;
-    /*!
-     * End delimitier of YAML block.
-     */
-    WithPosition m_endDelim;
+    Q_DISABLE_COPY(YAMLHeader)
+
+    QScopedPointer<YAMLHeaderPrivate> m_d;
 }; // class YAMLHeader
 
 //
 // YAMLParser
 //
+
+class YAMLParserPrivate;
 
 /*!
  * \class MD::YAMLParser
@@ -134,7 +112,7 @@ private:
  *
  * YAML parser
  */
-class YAMLParser : public BlockParser
+class MD4QT_EXPORT YAMLParser : public BlockParser
 {
 public:
     explicit YAMLParser(Parser *parser);
@@ -250,7 +228,9 @@ public:
                            Context &ctx) const override;
 
 private:
-    QSharedPointer<YAMLHeader> m_yaml;
+    Q_DISABLE_COPY(YAMLParser)
+
+    QScopedPointer<YAMLParserPrivate> m_d;
 }; // class YAMLParser
 
 } /* namespace MD */

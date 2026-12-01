@@ -8,9 +8,16 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class ListParserPrivate;
+struct ListProcessState;
 
 /*!
  * \class MD::ListParser
@@ -21,7 +28,7 @@ namespace MD
  *
  * List parser.
  */
-class ListParser : public BlockParser
+class MD4QT_EXPORT ListParser : public BlockParser
 {
 public:
     explicit ListParser(Parser *parser);
@@ -143,20 +150,14 @@ public:
     QSharedPointer<Block> currentBlock(const Context &ctx) const override;
 
 private:
-    struct ListProcessState {
-        BlockState m_state = BlockState::None;
-        QSharedPointer<ListItem> m_item;
-        bool m_makeNewList;
-    };
-
-    ListProcessState processList(Line &currentLine,
-                                 TextStream &stream,
-                                 QSharedPointer<Document> doc,
-                                 Context &ctx,
-                                 const QString &path,
-                                 const QString &fileName,
-                                 bool makeListItem,
-                                 QStringList &linksToParse);
+    struct ListProcessState processList(Line &currentLine,
+                                        TextStream &stream,
+                                        QSharedPointer<Document> doc,
+                                        Context &ctx,
+                                        const QString &path,
+                                        const QString &fileName,
+                                        bool makeListItem,
+                                        QStringList &linksToParse);
 
     void finishFirstChild(Line &currentLine,
                           TextStream &stream,
@@ -170,10 +171,9 @@ private:
     void setLastListItem(Context &ctx);
 
 private:
-    QSharedPointer<List> m_list;
-    QSharedPointer<ListItem> m_lastListItem;
-    bool m_lastItemIsEmpty = false;
-    BlockState m_lastBlockState = BlockState::None;
+    Q_DISABLE_COPY(ListParser)
+
+    QScopedPointer<ListParserPrivate> m_d;
 }; // class ListParser
 
 } /* namespace MD */

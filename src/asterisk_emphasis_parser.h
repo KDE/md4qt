@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "emphasis_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class AsteriskEmphasisParserPrivate;
 
 /*!
  * \class MD::AsteriskEmphasisParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Asterisk emphasis parser.
  */
-class AsteriskEmphasisParser : public EmphasisParser
+class MD4QT_EXPORT AsteriskEmphasisParser : public EmphasisParser
 {
 public:
     AsteriskEmphasisParser();
@@ -71,7 +77,9 @@ public:
                                              qsizetype length) const override;
 
 private:
-    static const QChar m_symbol;
+    Q_DISABLE_COPY(AsteriskEmphasisParser)
+
+    QScopedPointer<AsteriskEmphasisParserPrivate> m_d;
 }; // class AsteriskEmphasisParser
 
 } /* namespace MD */

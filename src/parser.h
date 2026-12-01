@@ -10,16 +10,24 @@
 #include "block_parser.h"
 #include "doc.h"
 #include "inline_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 // C++ include.
 #include <type_traits>
 
-// Qt include.
-#include <QHash>
-
 QT_BEGIN_NAMESPACE
 class QTextStream;
 QT_END_NAMESPACE
+
+/*!
+ * \headerfile md4qt/parser.h
+ * \inmodule md4qt
+ * \title Parser
+ * \brief Parser.
+ */
 
 /*!
  * \namespace MD
@@ -36,6 +44,8 @@ namespace MD
 class Context;
 class TextStream;
 class Line;
+class ParserPrivate;
+struct ParseState;
 
 //
 // Parser
@@ -50,13 +60,13 @@ class Line;
  *
  * Parser of Markdown.
  */
-class Parser final
+class MD4QT_EXPORT Parser final
 {
 public:
     /*!
      * \enum MD::Parser::AutolinkUriValidation
      * \inmodule md4qt
-     * \inheaderfile md4qt/parser.h
+     * \relates md4qt/parser.h
      *
      * \brief Autolink URI validation mode.
      *
@@ -130,10 +140,7 @@ public:
     /*!
      * Returns autolink URI validation mode.
      */
-    inline AutolinkUriValidation autolinkUriValidation() const
-    {
-        return m_autolinkUriValidation;
-    }
+    AutolinkUriValidation autolinkUriValidation() const;
 
     /*!
      * Sets autolink URI validation mode.
@@ -143,15 +150,12 @@ public:
      *
      * \a validation Validation mode.
      */
-    inline void setAutolinkUriValidation(AutolinkUriValidation validation)
-    {
-        m_autolinkUriValidation = validation;
-    }
+    void setAutolinkUriValidation(AutolinkUriValidation validation);
 
     /*!
      * \inmodule md4qt
      * \typealias MD::Parser::BlockParsers
-     * \inheaderfile md4qt/parser.h
+     * \relates md4qt/parser.h
      *
      * \brief Vector of block parsers.
      */
@@ -160,7 +164,7 @@ public:
     /*!
      * \inmodule md4qt
      * \typealias MD::Parser::InlineParsers
-     * \inheaderfile md4qt/parser.h
+     * \relates md4qt/parser.h
      *
      * \brief Vector of inline parsers.
      */
@@ -205,70 +209,38 @@ public:
     /*!
      * Returns current block parsers pipeline.
      */
-    inline const BlockParsers &blockParsers() const
-    {
-        return m_blockParsers;
-    }
+    const BlockParsers &blockParsers() const;
 
     /*!
      * Set current block parsers pipeline.
      *
      * \a p Pipeline.
      */
-    inline void setBlockParsers(const BlockParsers &p)
-    {
-        m_blockParsers = p;
-    }
+    void setBlockParsers(const BlockParsers &p);
 
     /*!
      * Returms inline parsers for the given opener symbol.
      *
      * \a c Opener symbol.
      */
-    inline InlineParsers inlineParsersFor(const QChar &c) const
-    {
-        return m_inlineParsers.value(c);
-    }
+    InlineParsers inlineParsersFor(const QChar &c) const;
 
     /*!
      * Push state of all inline parsers.
      */
-    inline void pushStateOfInliners()
-    {
-        for (const auto &p : std::as_const(m_allInlineParsers)) {
-            p->pushState();
-        }
-    }
+    void pushStateOfInliners();
 
     /*!
      * Pop state of all inline parsers.
      */
-    inline void popStateOfInliners()
-    {
-        for (const auto &p : std::as_const(m_allInlineParsers)) {
-            p->popState();
-        }
-    }
+    void popStateOfInliners();
 
     /*!
      * Set current inline parsers pipeline.
      *
      * \a p Pipeline.
      */
-    inline void setInlineParsers(const InlineParsers &p)
-    {
-        m_allInlineParsers = p;
-
-        m_inlineParsers.clear();
-
-        for (const auto &inl : p) {
-            const auto chars = inl->startDelimiterSymbols();
-
-            for (qsizetype i = 0; i < chars.size(); ++i) {
-                m_inlineParsers[chars[i]].append(inl);
-            }
-        }
-    }
+    void setInlineParsers(const InlineParsers &p);
 
     /*!
      * Makes default pipeline of block parsers.
@@ -357,12 +329,6 @@ private:
                const QString &fileName,
                QStringList &linksToParse);
 
-    struct ParseState {
-        BlockState m_state = BlockState::None;
-        Context *m_context = nullptr;
-        QSet<BlockParser *> m_skip;
-    };
-
     // First phase.
     void parse(Line &currentLine,
                TextStream &stream,
@@ -390,13 +356,9 @@ private:
     void reset();
 
 private:
-    QStringList m_parsedFiles;
-    QVector<QSharedPointer<BlockParser>> m_blockParsers;
-    InlineParsers m_allInlineParsers;
-    QHash<QChar, InlineParsers> m_inlineParsers;
-    AutolinkUriValidation m_autolinkUriValidation = AutolinkUriValidation::QUrl;
-
     Q_DISABLE_COPY(Parser)
+
+    QScopedPointer<ParserPrivate> m_d;
 }; // class Parser
 
 } /* namespace MD */

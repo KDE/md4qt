@@ -9,7 +9,18 @@
 // md4qt include.
 #include "context.h"
 #include "doc.h"
+#include "md4qt_export.h"
 #include "text_stream.h"
+
+// Qt include.
+#include <QScopedPointer>
+
+/*!
+ * \headerfile md4qt/block_parser.h
+ * \inmodule md4qt
+ * \title Block Parser
+ * \brief Implementation of base block parser.
+ */
 
 namespace MD
 {
@@ -19,7 +30,7 @@ class Parser;
 /*!
  * \enum MD::BlockState
  * \inmodule md4qt
- * \inheaderfile md4qt/block_parser.h
+ * \relates md4qt/block_parser.h
  *
  * \brief Enumeration of block parsing states.
  *
@@ -41,6 +52,8 @@ enum class BlockState {
     NotStartedYet
 }; // enum class BlockState
 
+class BlockParserPrivate;
+
 /*!
  * \class MD::BlockParser
  * \inmodule md4qt
@@ -51,7 +64,7 @@ enum class BlockState {
  * Instances of this class invoke during parsing process for checking specific
  * rules to handle this or that type of a block.
  */
-class BlockParser
+class MD4QT_EXPORT BlockParser
 {
 protected:
     explicit BlockParser(Parser *parser);
@@ -282,7 +295,9 @@ protected:
                                       QStringList &linksToParse);
 
 private:
-    Parser *m_parser;
+    Q_DISABLE_COPY(BlockParser)
+
+    QScopedPointer<BlockParserPrivate> m_d;
 }; // class BlockParser
 
 } /* namespace MD */

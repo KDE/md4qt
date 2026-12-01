@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "inline_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class InlineCodeParserPrivate;
 
 /*!
  * \class MD::InlineCodeParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Inline code parser.
  */
-class InlineCodeParser : public InlineParser
+class MD4QT_EXPORT InlineCodeParser : public InlineParser
 {
 public:
     InlineCodeParser();
@@ -67,6 +73,11 @@ public:
      * Returns string with all symbols that can start this kind of inline.
      */
     QString startDelimiterSymbols() const override;
+
+private:
+    Q_DISABLE_COPY(InlineCodeParser)
+
+    QScopedPointer<InlineCodeParserPrivate> m_d;
 }; // class InlineCodeParser
 
 } /* namespace MD */

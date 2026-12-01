@@ -8,10 +8,20 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
 #include "reverse_solidus.h"
+#include "utils.h"
+
+// Qt include.
+#include <QScopedPointer>
+
+// С++ include.
+#include <functional>
 
 namespace MD
 {
+
+class TableParserPrivate;
 
 /*!
  * \class MD::TableParser
@@ -22,7 +32,7 @@ namespace MD
  *
  * Table parser
  */
-class TableParser : public BlockParser
+class MD4QT_EXPORT TableParser : public BlockParser
 {
 public:
     explicit TableParser(Parser *parser);
@@ -166,72 +176,16 @@ private:
                      QStringList &linksToParse);
     void processAlignment(Line line);
 
-    template<class Func>
     void processRow(Line &currentLine,
-                    Func func,
-                    bool addRow)
-    {
-        m_table->setEndColumn(currentLine.length() - 1);
-        m_table->setEndLine(currentLine.lineNumber());
-        const auto startPos = currentLine.position();
-
-        if (currentLine.currentChar() == s_verticalLineChar) {
-            currentLine.nextChar();
-            skipSpaces(currentLine);
-        }
-
-        if (addRow) {
-            m_row = QSharedPointer<TableRow>::create();
-            m_row->setStartColumn(startPos);
-            m_row->setStartLine(currentLine.lineNumber());
-            m_row->setEndColumn(currentLine.length() - 1);
-            m_row->setEndLine(currentLine.lineNumber());
-            m_table->appendRow(m_row);
-        }
-
-        for (int i = 0; i < m_columnsCount; ++i) {
-            if (currentLine.position() < currentLine.length()) {
-                const auto st = currentLine.currentState();
-
-                ReverseSolidusHandler rs;
-                qsizetype spaces = 0;
-
-                while (currentLine.position() < currentLine.length()) {
-                    if (rs.isNotEscaped(currentLine.currentChar())) {
-                        if (currentLine.currentChar() == s_verticalLineChar) {
-                            break;
-                        } else if (currentLine.currentChar().isSpace()) {
-                            ++spaces;
-                        } else {
-                            spaces = 0;
-                        }
-                    } else {
-                        spaces = 0;
-                    }
-
-                    rs.next();
-                    currentLine.nextChar();
-                }
-
-                auto line = currentLine.sliced(0, currentLine.position() - spaces);
-                line.restoreState(&st);
-
-                if (currentLine.currentChar() == s_verticalLineChar) {
-                    currentLine.nextChar();
-                }
-
-                func(line);
-            }
-        }
-    }
+                    std::function<void(Line)> func,
+                    bool addRow);
 
     void processAlignments(Line &currentLine);
 
 private:
-    QSharedPointer<Table> m_table;
-    QSharedPointer<TableRow> m_row;
-    bool m_checkAlign = false;
-    int m_columnsCount = 0;
+    Q_DISABLE_COPY(TableParser)
+
+    QScopedPointer<TableParserPrivate> m_d;
 }; // class TableParser
 
 } /* namespace MD */

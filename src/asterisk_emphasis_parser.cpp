@@ -10,15 +10,24 @@
 namespace MD
 {
 
-const QChar AsteriskEmphasisParser::m_symbol = s_asteriskChar;
+class AsteriskEmphasisParserPrivate
+{
+public:
+    static const QChar m_symbol;
+};
 
-AsteriskEmphasisParser::AsteriskEmphasisParser() = default;
+const QChar AsteriskEmphasisParserPrivate::m_symbol = s_asteriskChar;
+
+AsteriskEmphasisParser::AsteriskEmphasisParser()
+    : m_d(new AsteriskEmphasisParserPrivate)
+{
+}
 
 AsteriskEmphasisParser::~AsteriskEmphasisParser() = default;
 
 const QChar &AsteriskEmphasisParser::symbol() const
 {
-    return m_symbol;
+    return m_d->m_symbol;
 }
 
 bool AsteriskEmphasisParser::isEmphasis(int) const

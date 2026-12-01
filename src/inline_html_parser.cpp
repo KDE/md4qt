@@ -106,7 +106,14 @@ inline bool pushIfClosed(const QString &html,
     return false;
 }
 
-InlineHtmlParser::InlineHtmlParser() = default;
+class InlineHtmlParserPrivate
+{
+};
+
+InlineHtmlParser::InlineHtmlParser()
+    : m_d(new InlineHtmlParserPrivate)
+{
+}
 
 InlineHtmlParser::~InlineHtmlParser() = default;
 

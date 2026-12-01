@@ -17,20 +17,45 @@
 
 // Qt include.
 #include <QFileInfo>
+#include <QStack>
+#include <QVector>
 
 namespace MD
 {
+
+struct Delim {
+    enum Type {
+        Image,
+        Link,
+        RightSquare
+    };
+
+    ParagraphStream::State m_streamState;
+    Line::State m_lineState;
+    Type m_type;
+    bool m_active = true;
+};
+
+struct State {
+    QVector<Delim> m_openers;
+};
+
+class LinkImageParserPrivate
+{
+public:
+    QStack<State> m_states;
+};
 
 qsizetype LinkImageParser::findOpener()
 {
     qsizetype square = 0;
 
-    for (qsizetype i = m_states.top().m_openers.size() - 1; i >= 0; --i) {
-        if (m_states.top().m_openers[i].m_type == State::Delim::RightSquare) {
+    for (qsizetype i = m_d->m_states.top().m_openers.size() - 1; i >= 0; --i) {
+        if (m_d->m_states.top().m_openers[i].m_type == Delim::RightSquare) {
             ++square;
-        } else if (m_states.top().m_openers[i].m_type == State::Delim::Link
-                   || m_states.top().m_openers[i].m_type == State::Delim::Image) {
-            if (!square && m_states.top().m_openers[i].m_active) {
+        } else if (m_d->m_states.top().m_openers[i].m_type == Delim::Link
+                   || m_d->m_states.top().m_openers[i].m_type == Delim::Image) {
+            if (!square && m_d->m_states.top().m_openers[i].m_active) {
                 return i;
             } else {
                 --square;
@@ -42,42 +67,42 @@ qsizetype LinkImageParser::findOpener()
 }
 
 void LinkImageParser::clearLinkOpenersAndCtx(qsizetype idx,
-                                             const State::Delim &startDelim,
+                                             const Delim &startDelim,
                                              const ParagraphStream::State &endStreamState,
                                              const Line::State &endLineState,
                                              InlineContext &ctx)
 {
-    if (m_states.top().m_openers[idx].m_type == State::Delim::Link) {
+    if (m_d->m_states.top().m_openers[idx].m_type == Delim::Link) {
         for (qsizetype i = 0; i <= idx; ++i) {
-            if (m_states.top().m_openers[i].m_type == State::Delim::Link) {
-                m_states.top().m_openers[i].m_active = false;
+            if (m_d->m_states.top().m_openers[i].m_type == Delim::Link) {
+                m_d->m_states.top().m_openers[i].m_active = false;
             }
         }
     }
 
-    m_states.top().m_openers.removeAt(idx);
+    m_d->m_states.top().m_openers.removeAt(idx);
 
-    const WithPosition where{startDelim.m_lineState.m_pos,
-                             startDelim.m_streamState.m_lineNumber - 1,
-                             endLineState.m_pos - 1,
-                             endStreamState.m_lineNumber - 1};
+    const WithPosition where{startDelim.m_lineState.pos(),
+                             startDelim.m_streamState.lineNumber() - 1,
+                             endLineState.pos() - 1,
+                             endStreamState.lineNumber() - 1};
 
-    for (qsizetype i = 0; i < m_states.top().m_openers.size(); ++i) {
-        auto &o = m_states.top().m_openers[i];
+    for (qsizetype i = 0; i < m_d->m_states.top().m_openers.size(); ++i) {
+        auto &o = m_d->m_states.top().m_openers[i];
 
         if (isIn(where,
-                 {o.m_lineState.m_pos,
-                  o.m_streamState.m_lineNumber - 1,
-                  o.m_lineState.m_pos,
-                  o.m_streamState.m_lineNumber - 1})) {
-            m_states.top().m_openers.removeAt(i--);
+                 {o.m_lineState.pos(),
+                  o.m_streamState.lineNumber() - 1,
+                  o.m_lineState.pos(),
+                  o.m_streamState.lineNumber() - 1})) {
+            m_d->m_states.top().m_openers.removeAt(i--);
         }
     }
 
     for (qsizetype i = 0; i < ctx.delims().size(); ++i) {
         auto &d = ctx.delims()[i];
 
-        if (isIn(where, {d.m_pos, d.m_line, d.m_pos, d.m_line})) {
+        if (isIn(where, {d.pos(), d.line(), d.pos(), d.line()})) {
             ctx.delims().removeAt(i--);
         }
     }
@@ -152,8 +177,8 @@ QString LinkImageParser::prepareUrl(const QString &url,
 
 std::pair<QSharedPointer<Paragraph>,
           QString>
-LinkImageParser::parseDescription(const State::Delim &startParagraphDelim,
-                                  const State::Delim &endParagraphDelim,
+LinkImageParser::parseDescription(const Delim &startParagraphDelim,
+                                  const Delim &endParagraphDelim,
                                   ParagraphStream &stream,
                                   Parser &parser,
                                   QSharedPointer<Document> doc,
@@ -167,8 +192,8 @@ LinkImageParser::parseDescription(const State::Delim &startParagraphDelim,
     auto line = stream.readLine();
 
     if (stream.currentState() == endParagraphDelim.m_streamState) {
-        line = line.sliced(0, endParagraphDelim.m_lineState.m_pos + 1);
-    } else if (!endParagraphDelim.m_streamState.m_lineNumber) {
+        line = line.sliced(0, endParagraphDelim.m_lineState.pos() + 1);
+    } else if (!endParagraphDelim.m_streamState.lineNumber()) {
         return std::make_pair(QSharedPointer<Paragraph>::create(), QString());
     }
 
@@ -192,7 +217,7 @@ LinkImageParser::parseDescription(const State::Delim &startParagraphDelim,
         line = stream.readLine();
 
         if (stream.currentState() == endParagraphDelim.m_streamState) {
-            line = line.sliced(0, endParagraphDelim.m_lineState.m_pos + 1);
+            line = line.sliced(0, endParagraphDelim.m_lineState.pos() + 1);
             lines.insert(line.lineNumber(), line);
             endLine = line.lineNumber();
             paragraph->setEndColumn(line.length() - 1);
@@ -293,8 +318,8 @@ void LinkImageParser::makeLink(const QString &url,
                                QStringList &linksToParse,
                                const QString &path,
                                const QString &fileName,
-                               const State::Delim &startParagraphDelim,
-                               const State::Delim &endParagraphDelim,
+                               const Delim &startParagraphDelim,
+                               const Delim &endParagraphDelim,
                                ParagraphStream &stream,
                                InlineContext &ctx,
                                const WithPosition &textPos,
@@ -339,8 +364,8 @@ void LinkImageParser::makeImage(const QString &url,
                                 QStringList &linksToParse,
                                 const QString &path,
                                 const QString &fileName,
-                                const State::Delim &startParagraphDelim,
-                                const State::Delim &endParagraphDelim,
+                                const Delim &startParagraphDelim,
+                                const Delim &endParagraphDelim,
                                 ParagraphStream &stream,
                                 InlineContext &ctx,
                                 const WithPosition &textPos,
@@ -379,7 +404,7 @@ void LinkImageParser::makeImage(const QString &url,
     ctx.inlines().append(img);
 }
 
-QString LinkImageParser::readLabel(const State::Delim &startDelim,
+QString LinkImageParser::readLabel(const Delim &startDelim,
                                    const ParagraphStream::State &endStreamState,
                                    const Line::State &endLineState,
                                    ParagraphStream &stream,
@@ -387,8 +412,8 @@ QString LinkImageParser::readLabel(const State::Delim &startDelim,
                                    qsizetype &startLabelLine,
                                    qsizetype &endLabelPos,
                                    qsizetype &endLabelLine,
-                                   State::Delim &startParagraphDelim,
-                                   State::Delim &endParagraphDelim,
+                                   Delim &startParagraphDelim,
+                                   Delim &endParagraphDelim,
                                    qsizetype &startTextPos,
                                    qsizetype &startTextLine,
                                    qsizetype &endTextPos,
@@ -401,26 +426,25 @@ QString LinkImageParser::readLabel(const State::Delim &startDelim,
     line.restoreState(&startDelim.m_lineState);
 
     startLabelLine = line.lineNumber();
-    endLabelPos = endLineState.m_pos;
-    endLabelLine = endStreamState.m_lineNumber - 1;
+    endLabelPos = endLineState.pos();
+    endLabelLine = endStreamState.lineNumber() - 1;
     startLabelPos = line.position();
 
-    auto pos = line.position() + (startDelim.m_type == State::Delim::Link ? 1 : 2);
+    auto pos = line.position() + (startDelim.m_type == Delim::Link ? 1 : 2);
 
-    startParagraphDelim.m_type = State::Delim::Link;
+    startParagraphDelim.m_type = Delim::Link;
 
     startTextPos = -1;
     startTextLine = -1;
-    endTextPos = endLineState.m_pos - 1;
-    endTextLine = endStreamState.m_lineNumber - 1;
+    endTextPos = endLineState.pos() - 1;
+    endTextLine = endStreamState.lineNumber() - 1;
 
     if (pos < line.length()) {
-        startTextPos = startDelim.m_lineState.m_pos + (startDelim.m_type == State::Delim::Link ? 1 : 2);
+        startTextPos = startDelim.m_lineState.pos() + (startDelim.m_type == Delim::Link ? 1 : 2);
         startParagraphDelim.m_lineState =
-            Line::State{startDelim.m_lineState.m_column + (startDelim.m_type == State::Delim::Link ? 1 : 2),
-                        startTextPos};
+            Line::State{startDelim.m_lineState.column() + (startDelim.m_type == Delim::Link ? 1 : 2), startTextPos};
         startParagraphDelim.m_streamState = startDelim.m_streamState;
-        startTextLine = startDelim.m_streamState.m_lineNumber - 1;
+        startTextLine = startDelim.m_streamState.lineNumber() - 1;
     } else {
         line = stream.readLine();
         startTextPos = line.position();
@@ -430,7 +454,7 @@ QString LinkImageParser::readLabel(const State::Delim &startDelim,
         pos = startTextPos;
     }
 
-    endParagraphDelim.m_type = State::Delim::Link;
+    endParagraphDelim.m_type = Delim::Link;
 
     QString label;
 
@@ -438,13 +462,13 @@ QString LinkImageParser::readLabel(const State::Delim &startDelim,
         QString tmp;
 
         if (stream.currentState() == endStreamState) {
-            tmp = line.slicedCopy(pos, endLineState.m_pos - pos);
+            tmp = line.slicedCopy(pos, endLineState.pos() - pos);
             label.append(tmp);
 
             if (!tmp.isEmpty()) {
-                endParagraphDelim.m_lineState = Line::State{endLineState.m_column - 1, endLineState.m_pos - 1};
+                endParagraphDelim.m_lineState = Line::State{endLineState.column() - 1, endLineState.pos() - 1};
                 endParagraphDelim.m_streamState = endStreamState;
-                endTextPos = endLineState.m_pos - 1;
+                endTextPos = endLineState.pos() - 1;
                 endTextLine = line.lineNumber();
             }
         } else {
@@ -476,7 +500,7 @@ QString LinkImageParser::readLabel(const State::Delim &startDelim,
 
 std::pair<bool,
           bool>
-LinkImageParser::checkShortcutLinkImage(const State::Delim &startDelim,
+LinkImageParser::checkShortcutLinkImage(const Delim &startDelim,
                                         const ParagraphStream::State &endStreamState,
                                         const Line::State &endLineState,
                                         ParagraphStream &stream,
@@ -493,8 +517,8 @@ LinkImageParser::checkShortcutLinkImage(const State::Delim &startDelim,
     qsizetype endLinkPos;
     qsizetype endLinkLine;
     qsizetype startLinkPos;
-    State::Delim startParagraphDelim;
-    State::Delim endParagraphDelim;
+    Delim startParagraphDelim;
+    Delim endParagraphDelim;
     qsizetype startTextPos;
     qsizetype startTextLine;
     qsizetype endTextPos;
@@ -523,7 +547,7 @@ LinkImageParser::checkShortcutLinkImage(const State::Delim &startDelim,
         const auto it = doc->labeledLinks().find(url);
 
         if (it != doc->labeledLinks().cend()) {
-            if (startDelim.m_type == State::Delim::Link) {
+            if (startDelim.m_type == Delim::Link) {
                 makeLink(u,
                          it.value()->title(),
                          linksToParse,
@@ -562,7 +586,7 @@ LinkImageParser::checkShortcutLinkImage(const State::Delim &startDelim,
             }
 
             return std::make_pair(true, false);
-        } else if (startDelim.m_type == State::Delim::Link) {
+        } else if (startDelim.m_type == Delim::Link) {
             const auto it = doc->footnotesMap().find(url);
 
             if (it != doc->footnotesMap().cend()) {
@@ -663,7 +687,7 @@ readLinkTitle(Line &line,
     return std::make_pair(QString(), false);
 }
 
-bool LinkImageParser::checkInlineLinkImage(const State::Delim &startDelim,
+bool LinkImageParser::checkInlineLinkImage(const Delim &startDelim,
                                            const ParagraphStream::State &endDescStreamState,
                                            const Line::State &endDescLineState,
                                            const ParagraphStream::State &,
@@ -682,8 +706,8 @@ bool LinkImageParser::checkInlineLinkImage(const State::Delim &startDelim,
     auto line = stream.readLine();
     line.restoreState(&endDescLineState);
 
-    const auto startLinkLine = startDelim.m_streamState.m_lineNumber - 1;
-    const auto startLinkPos = startDelim.m_lineState.m_pos;
+    const auto startLinkLine = startDelim.m_streamState.lineNumber() - 1;
+    const auto startLinkPos = startDelim.m_lineState.pos();
 
     line.nextChar();
     line.nextChar();
@@ -734,8 +758,8 @@ bool LinkImageParser::checkInlineLinkImage(const State::Delim &startDelim,
                 qsizetype endLabelPos;
                 qsizetype endLabelLine;
                 qsizetype startLabelPos;
-                State::Delim startParagraphDelim;
-                State::Delim endParagraphDelim;
+                Delim startParagraphDelim;
+                Delim endParagraphDelim;
                 qsizetype startTextPos;
                 qsizetype startTextLine;
                 qsizetype endTextPos;
@@ -756,7 +780,7 @@ bool LinkImageParser::checkInlineLinkImage(const State::Delim &startDelim,
                           endTextPos,
                           endTextLine);
 
-                if (startDelim.m_type == State::Delim::Link) {
+                if (startDelim.m_type == Delim::Link) {
                     makeLink(url,
                              title.first,
                              linksToParse,
@@ -804,7 +828,7 @@ bool LinkImageParser::checkInlineLinkImage(const State::Delim &startDelim,
     return false;
 }
 
-bool LinkImageParser::checkRefLinkImage(const State::Delim &startDelim,
+bool LinkImageParser::checkRefLinkImage(const Delim &startDelim,
                                         const ParagraphStream::State &endDescStreamState,
                                         const Line::State &endDescLineState,
                                         const ParagraphStream::State &endStreamState,
@@ -862,8 +886,8 @@ bool LinkImageParser::checkRefLinkImage(const State::Delim &startDelim,
 
     skipSpaces(line);
 
-    State::Delim refDelim;
-    refDelim.m_type = State::Delim::Link;
+    Delim refDelim;
+    refDelim.m_type = Delim::Link;
     refDelim.m_streamState = endDescStreamState;
     refDelim.m_lineState = refStartLineState;
 
@@ -884,8 +908,8 @@ bool LinkImageParser::checkRefLinkImage(const State::Delim &startDelim,
             qsizetype startLabelLine;
             qsizetype endLabelPos;
             qsizetype endLabelLine;
-            State::Delim startParagraphDelim;
-            State::Delim endParagraphDelim;
+            Delim startParagraphDelim;
+            Delim endParagraphDelim;
             qsizetype startTextPos;
             qsizetype startTextLine;
             qsizetype endTextPos;
@@ -917,7 +941,7 @@ bool LinkImageParser::checkRefLinkImage(const State::Delim &startDelim,
             auto link = ctx.inlines().back().staticCast<Link>();
             ctx.inlines().pop_back();
 
-            if (startDelim.m_type == State::Delim::Link) {
+            if (startDelim.m_type == Delim::Link) {
                 link->setStartColumn(startLabelPos);
                 link->setStartLine(startLabelLine);
                 link->setUrlPos(link->textPos());
@@ -966,7 +990,10 @@ bool LinkImageParser::checkRefLinkImage(const State::Delim &startDelim,
     return false;
 }
 
-LinkImageParser::LinkImageParser() = default;
+LinkImageParser::LinkImageParser()
+    : m_d(new LinkImageParserPrivate)
+{
+}
 
 LinkImageParser::~LinkImageParser() = default;
 
@@ -986,17 +1013,17 @@ bool LinkImageParser::check(Line &line,
             line.nextChar();
 
             if (line.currentChar() == s_leftSquareBracketChar) {
-                m_states.top().m_openers.append({stream.currentState(), st, State::Delim::Image});
+                m_d->m_states.top().m_openers.append({stream.currentState(), st, Delim::Image});
             } else {
                 line.restoreState(&st);
             }
         } else if (line.currentChar() == s_leftSquareBracketChar) {
-            m_states.top().m_openers.append({stream.currentState(), line.currentState(), State::Delim::Link});
+            m_d->m_states.top().m_openers.append({stream.currentState(), line.currentState(), Delim::Link});
         } else if (line.currentChar() == s_rightSquareBracketChar) {
             const auto openerIdx = findOpener();
 
             if (openerIdx != -1) {
-                const auto startDelim = m_states.top().m_openers[openerIdx];
+                const auto startDelim = m_d->m_states.top().m_openers[openerIdx];
 
                 const auto sState = stream.currentState();
                 const auto lState = line.currentState();
@@ -1083,8 +1110,8 @@ bool LinkImageParser::check(Line &line,
                         line = stream.readLine();
                         line.restoreState(&lState);
 
-                        m_states.top().m_openers.append(
-                            {stream.currentState(), line.currentState(), State::Delim::RightSquare});
+                        m_d->m_states.top().m_openers.append(
+                            {stream.currentState(), line.currentState(), Delim::RightSquare});
                     } else {
                         stream.restoreStateBefore(sStateDestStart);
                         line = stream.readLine();
@@ -1131,9 +1158,9 @@ bool LinkImageParser::check(Line &line,
                                         line = stream.readLine();
                                         line.restoreState(&lState);
 
-                                        m_states.top().m_openers.append({sState, lState, State::Delim::RightSquare});
+                                        m_d->m_states.top().m_openers.append({sState, lState, Delim::RightSquare});
 
-                                        m_states.top().m_openers.append({tmpSState, tmpLState, State::Delim::Link});
+                                        m_d->m_states.top().m_openers.append({tmpSState, tmpLState, Delim::Link});
 
                                         return false;
                                     }
@@ -1167,8 +1194,8 @@ bool LinkImageParser::check(Line &line,
                         line = stream.readLine();
                         line.restoreState(&lState);
 
-                        m_states.top().m_openers.append(
-                            {stream.currentState(), line.currentState(), State::Delim::RightSquare});
+                        m_d->m_states.top().m_openers.append(
+                            {stream.currentState(), line.currentState(), Delim::RightSquare});
                     } else {
                         stream.restoreStateBefore(sStateDestStart);
                         line = stream.readLine();
@@ -1193,8 +1220,8 @@ bool LinkImageParser::check(Line &line,
                         line = stream.readLine();
                         line.restoreState(&lState);
 
-                        m_states.top().m_openers.append(
-                            {stream.currentState(), line.currentState(), State::Delim::RightSquare});
+                        m_d->m_states.top().m_openers.append(
+                            {stream.currentState(), line.currentState(), Delim::RightSquare});
                     } else {
                         stream.restoreStateBefore(sStateDestStart);
                         line = stream.readLine();
@@ -1204,8 +1231,7 @@ bool LinkImageParser::check(Line &line,
                     }
                 }
             } else {
-                m_states.top().m_openers.append(
-                    {stream.currentState(), line.currentState(), State::Delim::RightSquare});
+                m_d->m_states.top().m_openers.append({stream.currentState(), line.currentState(), Delim::RightSquare});
             }
         }
     }
@@ -1215,12 +1241,12 @@ bool LinkImageParser::check(Line &line,
 
 void LinkImageParser::pushState()
 {
-    m_states.push({});
+    m_d->m_states.push({});
 }
 
 void LinkImageParser::popState()
 {
-    m_states.pop();
+    m_d->m_states.pop();
 }
 
 QString LinkImageParser::startDelimiterSymbols() const

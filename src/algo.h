@@ -7,10 +7,21 @@
 #define MD4QT_MD_ALGO_H_INCLUDED
 
 // md4qt include.
+#include "md4qt_export.h"
 #include "visitor.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 // C++ include.
 #include <functional>
+
+/*!
+ * \headerfile md4qt/algo.h
+ * \inmodule md4qt
+ * \title Algorithms
+ * \brief Helper algorithms
+ */
 
 namespace MD
 {
@@ -18,7 +29,7 @@ namespace MD
 /*!
  * \inmodule md4qt
  * \typealias MD::ItemFunctor
- * \inheaderfile md4qt/algo.h
+ * \relates md4qt/algo.h
  *
  * \brief Function type for algorithms.
  */
@@ -40,6 +51,8 @@ namespace details
 // AlgoVisitor
 //
 
+class AlgoVisitorPrivate;
+
 /*!
  * \class MD::details::AlgoVisitor
  * \inmodule md4qt
@@ -54,7 +67,7 @@ namespace details
  *
  * \sa MD::Visitor
  */
-class AlgoVisitor : public Visitor
+class MD4QT_EXPORT AlgoVisitor : public Visitor
 {
 public:
     /*!
@@ -248,21 +261,35 @@ protected:
 
 protected:
     /*!
-     * Current nesting level, increments/decrements during walking through te document.
+     * Returns current nesting level.
      */
-    unsigned int m_currentNestingLevel = 0;
+    unsigned int &currentNestingLevel();
     /*!
-     * Maximum allowed nesting level.
+     * Returns current nesting level.
      */
-    unsigned int m_maxNestingLevel = 0;
+    unsigned int currentNestingLevel() const;
     /*!
-     * List of types that should be processed.
+     * Returns maximum allowed nesting level.
      */
-    const QVector<ItemType> &m_types;
+    unsigned int &maxNestingLevel();
     /*!
-     * Functor that will be invoked if all circumstances will be observed.
+     * Returns maximum allowed nesting level.
      */
-    ItemFunctor m_func = {};
+    unsigned int maxNestingLevel() const;
+    /*!
+     * Returns list of types that should be processed.
+     */
+    const QVector<ItemType> &types() const;
+    /*!
+     * Returns functor that will be invoked if all circumstances will be observed.
+     */
+    ItemFunctor &func();
+    /*!
+     * Returns functor that will be invoked if all circumstances will be observed.
+     */
+    const ItemFunctor &func() const;
+
+    struct IncrementNestingLevelPrivate;
 
     /*!
      * \inmodule md4qt
@@ -272,7 +299,7 @@ protected:
      * Auxiliary structure to increment/decrement nesting level during walking through
      * the document, and checking circumstances for the algorithm.
      */
-    struct IncrementNestingLevel {
+    struct MD4QT_EXPORT IncrementNestingLevel {
         /*!
          * Constructor.
          *
@@ -283,7 +310,7 @@ protected:
          * \a t List of types.
          */
         IncrementNestingLevel(unsigned int &l,
-                              unsigned int m,
+                              const unsigned int &m,
                               const QVector<ItemType> &t);
         ~IncrementNestingLevel();
 
@@ -299,25 +326,22 @@ protected:
          */
         bool nextAllowed() const;
 
-        /*!
-         * Reference to nesting level.
-         */
-        unsigned int &m_level;
-        /*!
-         * Maximum allowed nesting level.
-         */
-        unsigned int m_maxNestingLevel;
-        /*!
-         * Reference to list of allowed types.
-         */
-        const QVector<ItemType> &m_types;
+    private:
+        Q_DISABLE_COPY(IncrementNestingLevel)
+
+        QScopedPointer<IncrementNestingLevelPrivate> m_d;
     }; // struct IncrementNestingLevel
+
+private:
+    Q_DISABLE_COPY(AlgoVisitor)
+
+    QScopedPointer<AlgoVisitorPrivate> m_d;
 }; // class AlgoVisitor
 
 } /* namespace details */
 
 /*!
- * \inheaderfile md4qt/algo.h
+ * \relates md4qt/algo.h
  *
  * \brief Calls function for each item in the document with the given type.
  *
@@ -329,10 +353,10 @@ protected:
  *
  * \a maxNestingLevel Maximun nesting level. 0 means infinity, 1 - only top level items...
  */
-void forEach(const QVector<ItemType> &types,
-             QSharedPointer<Document> doc,
-             ItemFunctor func,
-             unsigned int maxNestingLevel = 0);
+MD4QT_EXPORT void forEach(const QVector<ItemType> &types,
+                          QSharedPointer<Document> doc,
+                          ItemFunctor func,
+                          unsigned int maxNestingLevel = 0);
 
 } /* namespace MD */
 

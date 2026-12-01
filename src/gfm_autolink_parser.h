@@ -9,9 +9,15 @@
 // md4qt include.
 #include "inline_parser.h"
 #include "link_image_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class GfmAutolinkParserPrivate;
 
 /*!
  * \class MD::GfmAutolinkParser
@@ -22,7 +28,7 @@ namespace MD
  *
  * GFM autolink parser.
  */
-class GfmAutolinkParser : public InlineParser
+class MD4QT_EXPORT GfmAutolinkParser : public InlineParser
 {
 public:
     explicit GfmAutolinkParser(QSharedPointer<LinkImageParser> linkParser);
@@ -70,7 +76,9 @@ public:
     QString startDelimiterSymbols() const override;
 
 private:
-    QSharedPointer<LinkImageParser> m_linkParser;
+    Q_DISABLE_COPY(GfmAutolinkParser)
+
+    QScopedPointer<GfmAutolinkParserPrivate> m_d;
 }; // class GfmAutolinkParser
 
 } /* namespace MD */

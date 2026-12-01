@@ -193,8 +193,8 @@ bool compare(QSharedPointer<MD::Document> original,
     for (auto it = original->footnotesMap().cbegin(), last = original->footnotesMap().cend(); it != last; ++it) {
         REQUIRE(serialised->footnotesMap().contains(it.key()));
 
-        if (!compare(it.value().m_footnote.staticCast<MD::Block>(),
-                     serialised->footnotesMap()[it.key()].m_footnote.staticCast<MD::Block>())) {
+        if (!compare(it.value().footnote().staticCast<MD::Block>(),
+                     serialised->footnotesMap()[it.key()].footnote().staticCast<MD::Block>())) {
             return false;
         }
     }

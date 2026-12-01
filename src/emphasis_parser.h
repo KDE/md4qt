@@ -8,14 +8,16 @@
 
 // md4qt include.
 #include "inline_parser.h"
+#include "md4qt_export.h"
 
 // Qt include.
-#include <QString>
+#include <QScopedPointer>
 
 namespace MD
 {
 
 class InlineContext;
+class EmphasisParserPrivate;
 
 /*!
  * \class MD::EmphasisParser
@@ -26,7 +28,7 @@ class InlineContext;
  *
  * Emphasis parser. May be reused for any kind of emphasis parsing.
  */
-class EmphasisParser : public InlineParser
+class MD4QT_EXPORT EmphasisParser : public InlineParser
 {
 protected:
     EmphasisParser();
@@ -151,18 +153,12 @@ protected:
      *
      * \a ch Character to check.
      */
-    bool isUnicodeWhitespace(const QChar &ch) const
-    {
-        const auto c = ch.unicode();
+    bool isUnicodeWhitespace(const QChar &ch) const;
 
-        if (ch.category() == QChar::Separator_Space) {
-            return true;
-        } else if (c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D) {
-            return true;
-        } else {
-            return false;
-        }
-    }
+private:
+    Q_DISABLE_COPY(EmphasisParser)
+
+    QScopedPointer<EmphasisParserPrivate> m_d;
 }; // class EmphasisParser
 
 } /* namespace MD */

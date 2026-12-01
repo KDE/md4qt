@@ -36,7 +36,14 @@ inline void appendCode(const Line &line,
     }
 }
 
-InlineMathParser::InlineMathParser() = default;
+class InlineMathParserPrivate
+{
+};
+
+InlineMathParser::InlineMathParser()
+    : m_d(new InlineMathParserPrivate)
+{
+}
 
 InlineMathParser::~InlineMathParser() = default;
 

@@ -6,17 +6,29 @@
 #ifndef MD4QT_MD_POSCACHE_H_INCLUDED
 #define MD4QT_MD_POSCACHE_H_INCLUDED
 
+// md4qt include.
+#include "md4qt_export.h"
 #include "visitor.h"
 
 // Qt include.
-#include <QStack>
-#include <QVector>
+#include <QScopedPointer>
+
+/*!
+ * \headerfile md4qt/poscache.h
+ * \inmodule md4qt
+ * \title Cache of Element's Positions
+ * \brief Cache of element's positions and its utilities.
+ */
 
 namespace MD
 {
 
+class PosCachePrivate;
+
 namespace details
 {
+
+struct PosRangePrivate;
 
 //
 // PosRange
@@ -32,42 +44,7 @@ namespace details
  * Just a data structure to hold information about positions and pointers to items.
  * Purely for internal use, a developer should not have a need to work with this structure.
  */
-struct PosRange {
-    /*!
-     * Initializing constructor.
-     *
-     * \a startColumn Start column.
-     *
-     * \a startLine Start line.
-     *
-     * \a endColumn End column.
-     *
-     * \a endLine End line.
-     */
-    PosRange(qsizetype startColumn,
-             qsizetype startLine,
-             qsizetype endColumn,
-             qsizetype endLine);
-
-    /*!
-     * Initializing constructor.
-     *
-     * \a startColumn Start column.
-     *
-     * \a startLine Start line.
-     *
-     * \a endColumn End column.
-     *
-     * \a endLine End line.
-     *
-     * \a item This item.
-     */
-    PosRange(qsizetype startColumn,
-             qsizetype startLine,
-             qsizetype endColumn,
-             qsizetype endLine,
-             Item *item);
-
+struct MD4QT_EXPORT PosRange {
     /*!
      * Initializing constructor.
      *
@@ -87,45 +64,54 @@ struct PosRange {
              qsizetype startLine,
              qsizetype endColumn,
              qsizetype endLine,
-             Item *item,
-             const QVector<QSharedPointer<PosRange>> &children);
+             Item *item = nullptr,
+             const QVector<QSharedPointer<PosRange>> &children = {});
 
     /*!
-     * Start column
+     * Returns start column
      */
-    qsizetype m_startColumn = -1;
+    qsizetype startColumn() const;
     /*!
-     * Start line.
+     * Returns start line.
      */
-    qsizetype m_startLine = -1;
+    qsizetype startLine() const;
     /*!
-     * End column.
+     * Returns end column.
      */
-    qsizetype m_endColumn = -1;
+    qsizetype endColumn() const;
     /*!
-     * End line.
+     * Returns end line.
      */
-    qsizetype m_endLine = -1;
+    qsizetype endLine() const;
     /*!
-     * Pointer to this item.
+     * Returns pointer to this item.
      */
-    Item *m_item = nullptr;
+    Item *item() const;
     /*!
-     * List of children.
+     * Returns list of children.
      */
-    QVector<QSharedPointer<PosRange>> m_children = {};
+    const QVector<QSharedPointer<PosRange>> &children() const;
+    /*!
+     * Returns list of children.
+     */
+    QVector<QSharedPointer<PosRange>> &children();
 
     /*!
      * Returns whether position valid.
      */
-    inline bool isValidPos() const;
+    bool isValidPos() const;
+
+private:
+    Q_DISABLE_COPY(PosRange)
+
+    QScopedPointer<PosRangePrivate> m_d;
 };
 
 // Look at this equality operator like on rectangles intersection.
 // If rectangles in text intersect then rectangles are equal.
 /*!
  * \relates MD::details::PosRange
- * \inheaderfile md4qt/poscache.h
+ * \relates md4qt/poscache.h
  *
  * Returns whether both are equal.
  *
@@ -133,12 +119,12 @@ struct PosRange {
  *
  * \a r Right operand.
  */
-bool operator==(const PosRange &l,
-                const PosRange &r);
+MD4QT_EXPORT bool operator==(const PosRange &l,
+                             const PosRange &r);
 
 /*!
  * \relates MD::details::PosRange
- * \inheaderfile md4qt/poscache.h
+ * \relates md4qt/poscache.h
  *
  * Returns whether left is less of right.
  *
@@ -146,16 +132,10 @@ bool operator==(const PosRange &l,
  *
  * \a r Right operand.
  */
-bool operator<(const PosRange &l,
-               const PosRange &r);
+MD4QT_EXPORT bool operator<(const PosRange &l,
+                            const PosRange &r);
 
-} /* namespace details */
-
-bool comparePosRangeLower(const QSharedPointer<details::PosRange> &ptr,
-                          const details::PosRange &range);
-
-bool comparePosRangeUpper(const details::PosRange &range,
-                          const QSharedPointer<details::PosRange> &ptr);
+}
 
 //
 // PosCache
@@ -176,7 +156,7 @@ bool comparePosRangeUpper(const details::PosRange &range,
  *
  * \sa MD::Visitor
  */
-class PosCache : public MD::Visitor
+class MD4QT_EXPORT PosCache : public MD::Visitor
 {
 public:
     /*!
@@ -412,16 +392,26 @@ protected:
 
 protected:
     /*!
-     * Cache.
+     * Returns cache.
      */
-    QVector<QSharedPointer<details::PosRange>> m_cache;
+    QVector<QSharedPointer<details::PosRange>> &cache();
+    /*!
+     * Returns cache.
+     */
+    const QVector<QSharedPointer<details::PosRange>> &cache() const;
     /*!
      * Skip adding in cache.
      */
-    bool m_skipInCache = false;
+    bool &skipInCache();
+    /*!
+     * Skip adding in cache.
+     */
+    bool skipInCache() const;
 
 private:
-    QStack<QSharedPointer<details::PosRange>> m_currentItems;
+    Q_DISABLE_COPY(PosCache)
+
+    QScopedPointer<PosCachePrivate> m_d;
 }; // class PosCache
 
 } /* namespace MD */

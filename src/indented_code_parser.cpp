@@ -16,8 +16,16 @@ inline qsizetype codeColumn(qsizetype indent)
     return (indentFromColumn(indent) + 4);
 }
 
+class IndentedCodeParserPrivate
+{
+public:
+    QSharedPointer<Code> m_code;
+    qsizetype m_emptyLinesCount = 0;
+};
+
 IndentedCodeParser::IndentedCodeParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new IndentedCodeParserPrivate)
 {
 }
 
@@ -90,46 +98,46 @@ BlockState IndentedCodeParser::process(Line &currentLine,
     }
 
     if (currentLine.column() >= codeColumn(ctx.maxAvailableIndent()) || isEmptyLine(currentLine)) {
-        if (!m_code) {
+        if (!m_d->m_code) {
             if (isEmptyLine(currentLine)) {
                 currentLine.skip();
 
                 return BlockState::NotStartedYet;
             }
 
-            m_code = QSharedPointer<Code>::create(QString(), false, false);
-            m_code->setStartColumn(currentLine.position()
-                                   - (currentLine.column() > codeColumn(ctx.maxAvailableIndent()) ? 1 : 0));
-            m_code->setStartLine(currentLine.lineNumber());
-            parent->appendItem(m_code);
-            ctx.setItem(m_code.get());
+            m_d->m_code = QSharedPointer<Code>::create(QString(), false, false);
+            m_d->m_code->setStartColumn(currentLine.position()
+                                        - (currentLine.column() > codeColumn(ctx.maxAvailableIndent()) ? 1 : 0));
+            m_d->m_code->setStartLine(currentLine.lineNumber());
+            parent->appendItem(m_d->m_code);
+            ctx.setItem(m_d->m_code.get());
         }
 
-        if (m_code) {
+        if (m_d->m_code) {
             const QString data = QString(currentLine.column() - codeColumn(ctx.maxAvailableIndent()), s_spaceChar)
                 + currentLine.slicedCopy(currentLine.position());
 
             if (!data.isEmpty()) {
-                auto code = m_code->text();
+                auto code = m_d->m_code->text();
 
                 if (!code.isEmpty()) {
                     code.append(s_newLineChar);
                 }
 
-                for (qsizetype i = 0; i < m_emptyLinesCount; ++i) {
+                for (qsizetype i = 0; i < m_d->m_emptyLinesCount; ++i) {
                     code.append(s_newLineChar);
                 }
 
                 code.append(data);
 
-                m_code->setText(code);
+                m_d->m_code->setText(code);
 
-                m_emptyLinesCount = 0;
+                m_d->m_emptyLinesCount = 0;
 
-                m_code->setEndColumn(currentLine.length() - 1);
-                m_code->setEndLine(currentLine.lineNumber());
+                m_d->m_code->setEndColumn(currentLine.length() - 1);
+                m_d->m_code->setEndLine(currentLine.lineNumber());
             } else {
-                ++m_emptyLinesCount;
+                ++m_d->m_emptyLinesCount;
             }
         }
 
@@ -152,8 +160,8 @@ void IndentedCodeParser::reset(Context &)
 
 void IndentedCodeParser::resetOnAllContexts()
 {
-    m_emptyLinesCount = 0;
-    m_code.reset();
+    m_d->m_emptyLinesCount = 0;
+    m_d->m_code.reset();
 }
 
 bool IndentedCodeParser::mayBreakParagraph(Line &,

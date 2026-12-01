@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class ATXHeadingParserPrivate;
 
 /*!
  * \class MD::ATXHeadingParser
@@ -21,11 +27,11 @@ namespace MD
  *
  * ATX heading parser.
  */
-class ATXHeadingParser : public BlockParser
+class MD4QT_EXPORT ATXHeadingParser : public BlockParser
 {
 public:
     explicit ATXHeadingParser(Parser *parser);
-    virtual ~ATXHeadingParser();
+    ~ATXHeadingParser() override;
 
     /*!
      * Returns check state for the current line and block type. This method should return BlockState::None if
@@ -154,6 +160,11 @@ public:
                              const QString &fileName,
                              QSharedPointer<Heading> heading,
                              QSharedPointer<Document> doc);
+
+private:
+    Q_DISABLE_COPY(ATXHeadingParser)
+
+    QScopedPointer<ATXHeadingParserPrivate> m_d;
 }; // class ATXHeadingParser
 
 } /* namespace MD */

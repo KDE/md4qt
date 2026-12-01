@@ -15,7 +15,14 @@
 namespace MD
 {
 
-InlineCodeParser::InlineCodeParser() = default;
+class InlineCodeParserPrivate
+{
+};
+
+InlineCodeParser::InlineCodeParser()
+    : m_d(new InlineCodeParserPrivate)
+{
+}
 
 InlineCodeParser::~InlineCodeParser() = default;
 

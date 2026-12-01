@@ -9,15 +9,24 @@
 namespace MD
 {
 
-const QChar StrikethroughEmphasisParser::m_symbol = QLatin1Char('~');
+class StrikethroughEmphasisParserPrivate
+{
+public:
+    static const QChar m_symbol;
+};
 
-StrikethroughEmphasisParser::StrikethroughEmphasisParser() = default;
+const QChar StrikethroughEmphasisParserPrivate::m_symbol = QLatin1Char('~');
+
+StrikethroughEmphasisParser::StrikethroughEmphasisParser()
+    : m_d(new StrikethroughEmphasisParserPrivate)
+{
+}
 
 StrikethroughEmphasisParser::~StrikethroughEmphasisParser() = default;
 
 const QChar &StrikethroughEmphasisParser::symbol() const
 {
-    return m_symbol;
+    return m_d->m_symbol;
 }
 
 bool StrikethroughEmphasisParser::isEmphasis(int length) const

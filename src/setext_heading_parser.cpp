@@ -12,11 +12,19 @@
 #include "paragraph_parser.h"
 #include "utils.h"
 
+// Qt include.
+#include <QQueue>
+
 namespace MD
 {
 
+class SetextHeadingParserPrivate
+{
+};
+
 SetextHeadingParser::SetextHeadingParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new SetextHeadingParserPrivate)
 {
 }
 
@@ -50,7 +58,7 @@ bool SetextHeadingParser::isSetext(Line &line,
 {
     auto p = dynamic_cast<ParagraphParser *>(ctx.block());
 
-    if (p && ctx.startPos(line.lineNumber() - 1).m_pos != -1 && ctx.firstLineNumber() != -1) {
+    if (p && ctx.startPos(line.lineNumber() - 1).pos() != -1 && ctx.firstLineNumber() != -1) {
         const auto roll = line.makeRollbackObject();
 
         skipSpaces(line);

@@ -1284,7 +1284,7 @@ TEST_CASE("045")
 
     REQUIRE(fit != doc->footnotesMap().cend());
 
-    auto f = fit.value().m_footnote;
+    auto f = fit.value().footnote();
 
     REQUIRE(f->items().size() == 3);
     CHECK_POSITIONS(f.get(), 0, 0, 21, 4);
@@ -1896,7 +1896,7 @@ TEST_CASE("055")
         const auto fit = doc->footnotesMap().find(label);
         REQUIRE(fit != doc->footnotesMap().cend());
 
-        auto f = fit.value().m_footnote;
+        auto f = fit.value().footnote();
 
         REQUIRE(f->type() == MD::ItemType::Footnote);
 

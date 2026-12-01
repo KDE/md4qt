@@ -7,6 +7,8 @@
 
 // Qt include.
 #include <QScopedValueRollback>
+#include <QStack>
+#include <QVector>
 
 // C++ include.
 #include <algorithm>
@@ -22,29 +24,47 @@ namespace details
 // PosRange
 //
 
-PosRange::PosRange(qsizetype startColumn,
-                   qsizetype startLine,
-                   qsizetype endColumn,
-                   qsizetype endLine)
-    : m_startColumn(startColumn)
-    , m_startLine(startLine)
-    , m_endColumn(endColumn)
-    , m_endLine(endLine)
-{
-}
+struct PosRangePrivate {
+    PosRangePrivate(qsizetype startColumn,
+                    qsizetype startLine,
+                    qsizetype endColumn,
+                    qsizetype endLine,
+                    Item *item,
+                    const QVector<QSharedPointer<PosRange>> &children)
+        : m_startColumn(startColumn)
+        , m_startLine(startLine)
+        , m_endColumn(endColumn)
+        , m_endLine(endLine)
+        , m_item(item)
+        , m_children(children)
+    {
+    }
 
-PosRange::PosRange(qsizetype startColumn,
-                   qsizetype startLine,
-                   qsizetype endColumn,
-                   qsizetype endLine,
-                   Item *item)
-    : m_startColumn(startColumn)
-    , m_startLine(startLine)
-    , m_endColumn(endColumn)
-    , m_endLine(endLine)
-    , m_item(item)
-{
-}
+    /*
+     * Start column
+     */
+    qsizetype m_startColumn = -1;
+    /*
+     * Start line.
+     */
+    qsizetype m_startLine = -1;
+    /*
+     * End column.
+     */
+    qsizetype m_endColumn = -1;
+    /*
+     * End line.
+     */
+    qsizetype m_endLine = -1;
+    /*
+     * Pointer to this item.
+     */
+    Item *m_item = nullptr;
+    /*
+     * List of children.
+     */
+    QVector<QSharedPointer<PosRange>> m_children = {};
+};
 
 PosRange::PosRange(qsizetype startColumn,
                    qsizetype startLine,
@@ -52,34 +72,69 @@ PosRange::PosRange(qsizetype startColumn,
                    qsizetype endLine,
                    Item *item,
                    const QVector<QSharedPointer<PosRange>> &children)
-    : m_startColumn(startColumn)
-    , m_startLine(startLine)
-    , m_endColumn(endColumn)
-    , m_endLine(endLine)
-    , m_item(item)
-    , m_children(children)
+    : m_d(new PosRangePrivate(startColumn,
+                              startLine,
+                              endColumn,
+                              endLine,
+                              item,
+                              children))
 {
 }
 
 bool PosRange::isValidPos() const
 {
-    return m_startColumn > -1 && m_startLine > -1 && m_endColumn > -1 && m_endLine > -1;
+    return m_d->m_startColumn > -1 && m_d->m_startLine > -1 && m_d->m_endColumn > -1 && m_d->m_endLine > -1;
+}
+
+qsizetype PosRange::startColumn() const
+{
+    return m_d->m_startColumn;
+}
+
+qsizetype PosRange::startLine() const
+{
+    return m_d->m_startLine;
+}
+
+qsizetype PosRange::endColumn() const
+{
+    return m_d->m_endColumn;
+}
+
+qsizetype PosRange::endLine() const
+{
+    return m_d->m_endLine;
+}
+
+Item *PosRange::item() const
+{
+    return m_d->m_item;
+}
+
+const QVector<QSharedPointer<PosRange>> &PosRange::children() const
+{
+    return m_d->m_children;
+}
+
+QVector<QSharedPointer<PosRange>> &PosRange::children()
+{
+    return m_d->m_children;
 }
 
 bool operator==(const PosRange &l,
                 const PosRange &r)
 {
-    return (l.m_startLine <= r.m_endLine
-            && l.m_endLine >= r.m_startLine
-            && (l.m_startLine == r.m_endLine && l.m_endLine == r.m_startLine
-                    ? l.m_endColumn >= r.m_startColumn && l.m_startColumn <= r.m_endColumn
+    return (l.startLine() <= r.endLine()
+            && l.endLine() >= r.startLine()
+            && (l.startLine() == r.endLine() && l.endLine() == r.startLine()
+                    ? l.endColumn() >= r.startColumn() && l.startColumn() <= r.endColumn()
                     : true));
 }
 
 bool operator<(const PosRange &l,
                const PosRange &r)
 {
-    return (l.m_endLine < r.m_startLine || (l.m_endLine == r.m_startLine && l.m_endColumn < r.m_startColumn));
+    return (l.endLine() < r.startLine() || (l.endLine() == r.startLine() && l.endColumn() < r.startColumn()));
 }
 
 } /* namespace details */
@@ -100,19 +155,57 @@ bool comparePosRangeUpper(const details::PosRange &range,
 // PosCache
 //
 
-PosCache::PosCache() = default;
+class PosCachePrivate
+{
+public:
+    /*
+     * Cache.
+     */
+    QVector<QSharedPointer<details::PosRange>> m_cache;
+    /*
+     * Skip adding in cache.
+     */
+    bool m_skipInCache = false;
+
+    QStack<QSharedPointer<details::PosRange>> m_currentItems;
+};
+
+QVector<QSharedPointer<details::PosRange>> &PosCache::cache()
+{
+    return m_d->m_cache;
+}
+
+const QVector<QSharedPointer<details::PosRange>> &PosCache::cache() const
+{
+    return m_d->m_cache;
+}
+
+bool &PosCache::skipInCache()
+{
+    return m_d->m_skipInCache;
+}
+
+bool PosCache::skipInCache() const
+{
+    return m_d->m_skipInCache;
+}
+
+PosCache::PosCache()
+    : m_d(new PosCachePrivate)
+{
+}
 
 PosCache::~PosCache() = default;
 
 void PosCache::initialize(QSharedPointer<MD::Document> doc)
 {
-    m_cache.clear();
+    cache().clear();
 
     if (doc) {
         Visitor::process(doc);
 
         for (auto it = doc->footnotesMap().cbegin(), last = doc->footnotesMap().cend(); it != last; ++it) {
-            onFootnote(it->m_footnote.get());
+            onFootnote(it->footnote().get());
         }
 
         for (auto it = doc->labeledLinks().cbegin(), last = doc->labeledLinks().cend(); it != last; ++it) {
@@ -127,7 +220,7 @@ PosCache::Items PosCache::findFirstInCache(const MD::WithPosition &pos) const
 
     details::PosRange tmp{pos.startColumn(), pos.startLine(), pos.endColumn(), pos.endLine()};
 
-    findFirstInCache(m_cache, tmp, res);
+    findFirstInCache(cache(), tmp, res);
 
     return res;
 }
@@ -136,16 +229,16 @@ details::PosRange *PosCache::findInCache(const QVector<QSharedPointer<details::P
                                          const details::PosRange &pos,
                                          bool ordered) const
 {
-    if (!m_currentItems.empty()) {
-        return m_currentItems.top().get();
+    if (!m_d->m_currentItems.empty()) {
+        return m_d->m_currentItems.top().get();
     } else if (ordered) {
         return nullptr;
     } else {
         const auto it = std::lower_bound(vec.begin(), vec.end(), pos, comparePosRangeLower);
 
         if (it != vec.end() && *it->get() == pos) {
-            if (!it->get()->m_children.empty()) {
-                auto nested = findInCache(it->get()->m_children, pos);
+            if (!it->get()->children().empty()) {
+                auto nested = findInCache(it->get()->children(), pos);
 
                 return (nested ? nested : it->get());
             } else {
@@ -164,10 +257,10 @@ void PosCache::findFirstInCache(const QVector<QSharedPointer<details::PosRange>>
     const auto it = std::lower_bound(vec.begin(), vec.end(), pos, comparePosRangeLower);
 
     if (it != vec.end() && *it->get() == pos) {
-        res.push_back(it->get()->m_item);
+        res.push_back(it->get()->item());
 
-        if (!it->get()->m_children.empty()) {
-            findFirstInCache(it->get()->m_children, pos, res);
+        if (!it->get()->children().empty()) {
+            findFirstInCache(it->get()->children(), pos, res);
         }
     }
 }
@@ -178,43 +271,43 @@ void PosCache::insertInCache(const details::PosRange &item,
 {
     const auto insertInStackFunc = [this, insertInStack](QSharedPointer<details::PosRange> item) {
         if (insertInStack) {
-            this->m_currentItems.push(item);
+            this->m_d->m_currentItems.push(item);
         }
     };
 
     static const auto makeSharedPosRange = [](const details::PosRange &range) -> QSharedPointer<details::PosRange> {
-        return QSharedPointer<details::PosRange>::create(range.m_startColumn,
-                                                         range.m_startLine,
-                                                         range.m_endColumn,
-                                                         range.m_endLine,
-                                                         range.m_item,
-                                                         range.m_children);
+        return QSharedPointer<details::PosRange>::create(range.startColumn(),
+                                                         range.startLine(),
+                                                         range.endColumn(),
+                                                         range.endLine(),
+                                                         range.item(),
+                                                         range.children());
     };
 
-    if (!m_skipInCache) {
+    if (!skipInCache()) {
         assert(item.isValidPos());
 
-        auto pos = findInCache(m_cache, item, !sort);
+        auto pos = findInCache(cache(), item, !sort);
 
         if (pos) {
-            pos->m_children.push_back(makeSharedPosRange(item));
+            pos->children().push_back(makeSharedPosRange(item));
 
-            insertInStackFunc(pos->m_children.back());
+            insertInStackFunc(pos->children().back());
         } else {
             if (sort) {
-                const auto it = std::upper_bound(m_cache.begin(), m_cache.end(), item, comparePosRangeUpper);
+                const auto it = std::upper_bound(cache().begin(), cache().end(), item, comparePosRangeUpper);
 
-                if (it != m_cache.end()) {
-                    insertInStackFunc(*m_cache.insert(it, makeSharedPosRange(item)));
+                if (it != cache().end()) {
+                    insertInStackFunc(*cache().insert(it, makeSharedPosRange(item)));
                 } else {
-                    m_cache.push_back(makeSharedPosRange(item));
+                    cache().push_back(makeSharedPosRange(item));
 
-                    insertInStackFunc(m_cache.back());
+                    insertInStackFunc(cache().back());
                 }
             } else {
-                m_cache.push_back(makeSharedPosRange(item));
+                cache().push_back(makeSharedPosRange(item));
 
-                insertInStackFunc(m_cache.back());
+                insertInStackFunc(cache().back());
             }
         }
     }
@@ -285,8 +378,8 @@ void PosCache::onParagraph(Paragraph *p,
 
     Visitor::onParagraph(p, wrap, skipOpeningWrap);
 
-    if (!m_skipInCache) {
-        m_currentItems.pop();
+    if (!skipInCache()) {
+        m_d->m_currentItems.pop();
     }
 }
 
@@ -300,7 +393,7 @@ void PosCache::onHeading(Heading *h)
         onParagraph(h->text().get(), false);
     }
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 void PosCache::onCode(Code *c)
@@ -345,7 +438,7 @@ void PosCache::onBlockquote(Blockquote *b)
 
     Visitor::onBlockquote(b);
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 void PosCache::onList(List *l)
@@ -364,7 +457,7 @@ void PosCache::onList(List *l)
         }
     }
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 void PosCache::onTable(Table *t)
@@ -399,7 +492,7 @@ void PosCache::onTable(Table *t)
         }
     }
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 void PosCache::onAnchor(Anchor *)
@@ -442,7 +535,7 @@ void PosCache::onLink(Link *l)
     insertInCache(r);
 
     if (l->p()) {
-        QScopedValueRollback skipInCacheRollback(m_skipInCache, true);
+        QScopedValueRollback skipInCacheRollback(skipInCache(), true);
         onParagraph(l->p().get(), true);
     }
 }
@@ -469,7 +562,7 @@ void PosCache::onImage(Image *i)
     insertInCache(r);
 
     if (i->p()) {
-        QScopedValueRollback skipInCacheRollback(m_skipInCache, true);
+        QScopedValueRollback skipInCacheRollback(skipInCache(), true);
         onParagraph(i->p().get(), true);
     }
 }
@@ -504,7 +597,7 @@ void PosCache::onFootnote(Footnote *f)
 
     Visitor::onFootnote(f);
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 void PosCache::onYamlHeader(YAMLHeader *h)
@@ -525,7 +618,7 @@ void PosCache::onListItem(ListItem *l,
 
     Visitor::onListItem(l, first, skipOpeningWrap, looseness);
 
-    m_currentItems.pop();
+    m_d->m_currentItems.pop();
 }
 
 } /* namespace MD */

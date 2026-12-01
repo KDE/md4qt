@@ -340,7 +340,7 @@ TEST_CASE("325")
     REQUIRE(doc->isEmpty() == false);
     REQUIRE(doc->items().size() == 1);
     REQUIRE(doc->footnotesMap().size() == 1);
-    auto f = doc->footnotesMap().cbegin().value().m_footnote;
+    auto f = doc->footnotesMap().cbegin().value().footnote();
     REQUIRE(f->items().size() == 2);
     REQUIRE(f->items().at(0)->type() == MD::ItemType::Paragraph);
     REQUIRE(f->items().at(1)->type() == MD::ItemType::List);

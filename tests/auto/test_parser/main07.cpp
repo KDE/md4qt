@@ -1176,7 +1176,7 @@ TEST_CASE("216")
     REQUIRE(p->items().size() == 2);
 
     REQUIRE(doc->footnotesMap().size() == 1);
-    auto f = static_cast<MD::Footnote *>(doc->footnotesMap().cbegin().value().m_footnote.get());
+    auto f = static_cast<MD::Footnote *>(doc->footnotesMap().cbegin().value().footnote().get());
     REQUIRE(f->items().size() == 1);
     REQUIRE(f->idPos() == MD::WithPosition{0, 1, 4, 1});
     auto pp = static_cast<MD::Paragraph *>(f->items().at(0).get());

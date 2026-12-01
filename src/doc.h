@@ -6,15 +6,21 @@
 #ifndef MD4QT_MD_DOC_H_INCLUDED
 #define MD4QT_MD_DOC_H_INCLUDED
 
+// md4qt include.
+#include "md4qt_export.h"
+
 // Qt include.
 #include <QMap>
+#include <QScopedPointer>
 #include <QSharedPointer>
-#include <QStack>
-#include <QString>
-#include <QStringList>
-#include <QTextStream>
 #include <QVector>
-#include <QtClassHelperMacros>
+
+/*!
+ * \headerfile md4qt/doc.h
+ * \inmodule md4qt
+ * \title Document
+ * \brief Document's tree.
+ */
 
 namespace MD
 {
@@ -26,7 +32,7 @@ namespace MD
 /*!
  * \enum MD::ItemType
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Enumeration of item types.
  *
@@ -84,6 +90,8 @@ enum class ItemType : int {
 // WithPosition
 //
 
+class WithPositionPrivate;
+
 /*!
  * \class MD::WithPosition
  * \inmodule md4qt
@@ -95,7 +103,7 @@ enum class ItemType : int {
  *
  * \note Start position of the document has coordinates (0, 0).
  */
-class WithPosition
+class MD4QT_EXPORT WithPosition
 {
 public:
     /*!
@@ -105,6 +113,9 @@ public:
      */
     WithPosition();
     virtual ~WithPosition();
+
+    WithPosition(const WithPosition &other);
+    WithPosition &operator=(const WithPosition &other);
 
     /*!
      * Initializing constructor with all positions.
@@ -183,27 +194,12 @@ public:
     bool isNullPositions() const;
 
 private:
-    /*!
-     * Start column
-     */
-    qsizetype m_startColumn = -1;
-    /*!
-     * Start line.
-     */
-    qsizetype m_startLine = -1;
-    /*!
-     * End column.
-     */
-    qsizetype m_endColumn = -1;
-    /*!
-     * End line.
-     */
-    qsizetype m_endLine = -1;
+    QScopedPointer<WithPositionPrivate> m_d;
 }; // class WithPosition
 
 /*!
  * \relates MD::WithPosition
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * Returns whether both are equal.
  *
@@ -211,8 +207,8 @@ private:
  *
  * \a r Right operand.
  */
-bool operator==(const WithPosition &l,
-                const WithPosition &r);
+MD4QT_EXPORT bool operator==(const WithPosition &l,
+                             const WithPosition &r);
 
 class Document;
 class SerialiseHelper;
@@ -220,6 +216,8 @@ class SerialiseHelper;
 //
 // Item
 //
+
+class ItemPrivate;
 
 /*!
  * \class MD::Item
@@ -232,7 +230,7 @@ class SerialiseHelper;
  * is a virtual method MD::Item::type that return type of the item, so when working
  * with MD::Document a developer can know what type of item he has a pointer to.
  */
-class Item : public WithPosition
+class MD4QT_EXPORT Item : public WithPosition
 {
 protected:
     /*!
@@ -281,6 +279,8 @@ public:
 
 private:
     Q_DISABLE_COPY(Item)
+
+    QScopedPointer<ItemPrivate> m_d;
 }; // class Item
 
 /*!
@@ -290,12 +290,14 @@ private:
  *
  * \a item Item.
  */
-QTextStream &operator<<(QTextStream &stream,
-                        const Item &item);
+MD4QT_EXPORT QTextStream &operator<<(QTextStream &stream,
+                                     const Item &item);
 
 //
 // SerialiseHelper
 //
+
+class SerialiseHelperPrivate;
 
 /*!
  * \class MD::SerialiseHelper
@@ -307,10 +309,11 @@ QTextStream &operator<<(QTextStream &stream,
  * This helps to handle parenting during serialisation, to
  * start new lines of parents.
  */
-class SerialiseHelper final
+class MD4QT_EXPORT SerialiseHelper final
 {
 public:
-    SerialiseHelper() = default;
+    SerialiseHelper();
+    ~SerialiseHelper();
 
     /*!
      * Push new item.
@@ -362,13 +365,11 @@ public:
 private:
     Q_DISABLE_COPY(SerialiseHelper)
 
-    QStack<const Item *> m_items;
-    bool m_first = false;
-    bool m_writeEmptyLines = true;
+    QScopedPointer<SerialiseHelperPrivate> m_d;
 }; // class SerialiseHelper
 
 /*!
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * Serialise multi-lined content.
  *
@@ -378,9 +379,9 @@ private:
  *
  * \a helper Serialiser helper.
  */
-void writeMultiline(const QString &text,
-                    QTextStream &stream,
-                    SerialiseHelper *helper);
+MD4QT_EXPORT void writeMultiline(const QString &text,
+                                 QTextStream &stream,
+                                 SerialiseHelper *helper);
 
 //
 // TextOption
@@ -389,7 +390,7 @@ void writeMultiline(const QString &text,
 /*!
  * \enum MD::TextOption
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Text option.
  *
@@ -412,7 +413,7 @@ enum TextOption {
 /*!
  * \enum MD::EmphasisSymbol
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Emphasis symbol.
  *
@@ -434,6 +435,8 @@ enum class EmphasisSymbol : int {
 // StyleDelim
 //
 
+class StyleDelimPrivate;
+
 /*!
  * \class MD::StyleDelim
  * \inmodule md4qt
@@ -453,7 +456,7 @@ enum class EmphasisSymbol : int {
  *
  * \sa MD::ItemWithOpts
  */
-class StyleDelim : public WithPosition
+class MD4QT_EXPORT StyleDelim : public WithPosition
 {
 public:
     /*!
@@ -479,6 +482,9 @@ public:
                EmphasisSymbol symbol = EmphasisSymbol::Unknown);
 
     ~StyleDelim() override;
+
+    StyleDelim(const StyleDelim &other);
+    StyleDelim &operator=(const StyleDelim &other);
 
     /*!
      * Returns style.
@@ -512,17 +518,12 @@ public:
     virtual void write(QTextStream &stream) const;
 
 private:
-    // "int" uses here as users may want to implement other emphasises
-    // and use this class to strore theirs delimiters. In this case they
-    // can pass value greater StrikethroughText and process theirs stuff.
-    // This is just simpler to have "int" here.
-    int m_style = TextWithoutFormat;
-    EmphasisSymbol m_symbol;
+    QScopedPointer<StyleDelimPrivate> m_d;
 }; // class StyleDelim
 
 /*!
  * \relates MD::StyleDelim
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Returns whether both are equal.
  *
@@ -530,12 +531,14 @@ private:
  *
  * \a r Right operand.
  */
-bool operator==(const StyleDelim &l,
-                const StyleDelim &r);
+MD4QT_EXPORT bool operator==(const StyleDelim &l,
+                             const StyleDelim &r);
 
 //
 // ItemWithOpts
 //
+
+class ItemWithOptsPrivate;
 
 /*!
  * \class MD::ItemWithOpts
@@ -547,7 +550,7 @@ bool operator==(const StyleDelim &l,
  * Base class for items that can have style options.
  * These are all items in Paragraph.
  */
-class ItemWithOpts : public Item
+class MD4QT_EXPORT ItemWithOpts : public Item
 {
 protected:
     /*!
@@ -652,25 +655,16 @@ protected:
     void writeCloseStyles(QTextStream &stream) const;
 
 private:
-    /*!
-     * Style options.
-     */
-    int m_opts = 0;
-    /*!
-     * List of opening emphasises.
-     */
-    Styles m_openStyles;
-    /*!
-     * List of closing emphasises.
-     */
-    Styles m_closeStyles;
-
     Q_DISABLE_COPY(ItemWithOpts)
+
+    QScopedPointer<ItemWithOptsPrivate> m_d;
 }; // class ItemWithOpts
 
 //
 // PageBreak
 //
+
+class PageBreakPrivate;
 
 /*!
  * \class MD::PageBreak
@@ -684,7 +678,7 @@ private:
  *
  * \note The last file in the document does not have a page break.
  */
-class PageBreak final : public Item
+class MD4QT_EXPORT PageBreak final : public Item
 {
 public:
     /*!
@@ -717,6 +711,8 @@ public:
 
 private:
     Q_DISABLE_COPY(PageBreak)
+
+    QScopedPointer<PageBreakPrivate> m_d;
 }; // class PageBreak
 
 //
@@ -726,7 +722,7 @@ private:
 /*!
  * \enum MD::HorizontalLineSymbol
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Horizontal line symbol.
  *
@@ -746,6 +742,8 @@ enum class HorizontalLineSymbol : int {
 // HorizontalLine
 //
 
+class HorizontalLinePrivate;
+
 /*!
  * \class MD::HorizontalLine
  * \inmodule md4qt
@@ -755,7 +753,7 @@ enum class HorizontalLineSymbol : int {
  *
  * Thematic break in Markdown file. In HTML this is usually a \c {<hr />} tag.
  */
-class HorizontalLine final : public Item
+class MD4QT_EXPORT HorizontalLine final : public Item
 {
 public:
     /*!
@@ -801,12 +799,14 @@ public:
 private:
     Q_DISABLE_COPY(HorizontalLine)
 
-    HorizontalLineSymbol m_symbol;
+    QScopedPointer<HorizontalLinePrivate> m_d;
 }; // class HorizontalLine
 
 //
 // Anchor
 //
+
+class AnchorPrivate;
 
 /*!
  * \class MD::Anchor
@@ -821,7 +821,7 @@ private:
  * document starts with MD::Anchor, it just shows that during traversing through
  * the document you reached new file.
  */
-class Anchor final : public Item
+class MD4QT_EXPORT Anchor final : public Item
 {
 public:
     /*!
@@ -869,15 +869,14 @@ public:
 private:
     Q_DISABLE_COPY(Anchor)
 
-    /*!
-     * Label
-     */
-    QString m_label;
+    QScopedPointer<AnchorPrivate> m_d;
 }; // class Anchor
 
 //
 // RawHtml
 //
+
+class RawHtmlPrivate;
 
 /*!
  * \class MD::RawHtml
@@ -889,7 +888,7 @@ private:
  * HTML injection in Markdown. When converting to HTML this item should be converted to HTML
  * by inserting returned by MD::RawHtml::text string.
  */
-class RawHtml final : public ItemWithOpts
+class MD4QT_EXPORT RawHtml final : public ItemWithOpts
 {
 public:
     /*!
@@ -933,17 +932,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * HTML content.
-     */
-    QString m_text;
-
     Q_DISABLE_COPY(RawHtml)
+
+    QScopedPointer<RawHtmlPrivate> m_d;
 }; // class RawHtml
 
 //
 // Text
 //
+
+class TextPrivate;
 
 /*!
  * \class MD::Text
@@ -955,7 +953,7 @@ private:
  * Regular text in paragraph. Information in these items in paragraph is a subject
  * for custom plugins implementation.
  */
-class Text : public ItemWithOpts
+class MD4QT_EXPORT Text : public ItemWithOpts
 {
 public:
     /*!
@@ -1018,16 +1016,9 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Text content.
-     */
-    QString m_text;
-    /*!
-     * Original Markdown content.
-     */
-    QString m_markdown;
-
     Q_DISABLE_COPY(Text)
+
+    QScopedPointer<TextPrivate> m_d;
 }; // class Text
 
 //
@@ -1037,7 +1028,7 @@ private:
 /*!
  * \enum MD::LineBreakType
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Line break type.
  *
@@ -1055,6 +1046,8 @@ enum class LineBreakType : int {
 // LineBreak
 //
 
+class LineBreakPrivate;
+
 /*!
  * \class MD::LineBreak
  * \inmodule md4qt
@@ -1064,7 +1057,7 @@ enum class LineBreakType : int {
  *
  * Line break in Markdown. This item in HTML is a usual \c {<br />}.
  */
-class LineBreak final : public Text
+class MD4QT_EXPORT LineBreak final : public Text
 {
 public:
     /*!
@@ -1110,12 +1103,14 @@ public:
 private:
     Q_DISABLE_COPY(LineBreak)
 
-    LineBreakType m_symbol;
+    QScopedPointer<LineBreakPrivate> m_d;
 }; // class LineBreak
 
 //
 // Block
 //
+
+class BlockPrivate;
 
 /*!
  * \class MD::Block
@@ -1128,7 +1123,7 @@ private:
  *
  * \sa MD::Paragraph, MD::Blockquote, MD::List, MD::ListItem, MD::TableCell, MD::Footnote.
  */
-class Block : public Item
+class MD4QT_EXPORT Block : public Item
 {
 protected:
     /*!
@@ -1215,17 +1210,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Child items.
-     */
-    Items m_items;
-
     Q_DISABLE_COPY(Block)
+
+    QScopedPointer<BlockPrivate> m_d;
 }; // class Block
 
 //
 // Paragraph
 //
+
+class ParagraphPrivate;
 
 /*!
  * \class MD::Paragraph
@@ -1237,7 +1231,7 @@ private:
  * Block of inline items, such as MD::Text, MD::Link, MD::Image,
  * MD::RawHtml, MD::Code, MD::Math, MD::LineBreak, MD::FootnoteRef.
  */
-class Paragraph final : public Block
+class MD4QT_EXPORT Paragraph final : public Block
 {
 public:
     /*!
@@ -1270,6 +1264,8 @@ public:
 
 private:
     Q_DISABLE_COPY(Paragraph)
+
+    QScopedPointer<ParagraphPrivate> m_d;
 }; // class Paragraph
 
 //
@@ -1279,7 +1275,7 @@ private:
 /*!
  * \enum MD::HeadingType
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Heading type.
  *
@@ -1297,6 +1293,8 @@ enum class HeadingType : int {
 // Heading
 //
 
+class HeadingPrivate;
+
 /*!
  * \class MD::Heading
  * \inmodule md4qt
@@ -1306,7 +1304,7 @@ enum class HeadingType : int {
  *
  * Any heading in Markdown.
  */
-class Heading final : public Item
+class MD4QT_EXPORT Heading final : public Item
 {
 public:
     /*!
@@ -1467,45 +1465,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Content of the heading.
-     */
-    ParagraphSharedPointer m_text;
-    /*!
-     * Level of the heading.
-     */
-    int m_level = 0;
-    /*!
-     * Label of the heading.
-     */
-    QString m_label;
-    /*!
-     * Original (defined in Markdown with syntax {#}) label of the heading.
-     */
-    QString m_originalLabel;
-    /*!
-     * List of service characters.
-     */
-    Delims m_delims;
-    /*!
-     * Position of the label.
-     */
-    WithPosition m_labelPos;
-    /*!
-     * Label variants.
-     */
-    LabelsVector m_labelVariants;
-    /*!
-     * \brief Heading
-     */
-    HeadingType m_type;
-
     Q_DISABLE_COPY(Heading)
+
+    QScopedPointer<HeadingPrivate> m_d;
 }; // class Heading
 
 //
 // Blockquote
 //
+
+class BlockquotePrivate;
 
 /*!
  * \class MD::Blockquote
@@ -1516,7 +1485,7 @@ private:
  *
  * Blockquote block in Markdown.
  */
-class Blockquote final : public Block
+class MD4QT_EXPORT Blockquote final : public Block
 {
 public:
     /*!
@@ -1581,12 +1550,9 @@ public:
     void writeStartOfLine(QTextStream &stream) const override;
 
 private:
-    /*!
-     * List of service characters.
-     */
-    Delims m_delims;
-
     Q_DISABLE_COPY(Blockquote)
+
+    QScopedPointer<BlockquotePrivate> m_d;
 }; // class Blockquote
 
 //
@@ -1596,7 +1562,7 @@ private:
 /*!
  * \enum MD::ListItemSymbol
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief List item symbol.
  *
@@ -1620,6 +1586,8 @@ enum class ListItemSymbol : int {
 // ListItem
 //
 
+class ListItemPrivate;
+
 /*!
  * \class MD::ListItem
  * \inmodule md4qt
@@ -1631,7 +1599,7 @@ enum class ListItemSymbol : int {
  *
  * \sa MD::List
  */
-class ListItem final : public Block
+class MD4QT_EXPORT ListItem final : public Block
 {
 public:
     /*!
@@ -1792,44 +1760,9 @@ public:
     void writeStartOfLine(QTextStream &stream) const override;
 
 private:
-    /*!
-     * Type of the list.
-     */
-    ListType m_listType = Unordered;
-    /*!
-     * Preliminary state of the ordered list.
-     */
-    OrderedListPreState m_orderedListState = Start;
-    /*!
-     * Start number of the ordered list.
-     */
-    int m_startNumber = 1;
-    /*!
-     * Is this list item a task list item?
-     */
-    bool m_isTaskList = false;
-    /*!
-     * Is this task list item checked?
-     */
-    bool m_isChecked = false;
-    /*!
-     * Service character position.
-     */
-    WithPosition m_delim = {};
-    /*!
-     * Task list "checkbox" position.
-     */
-    WithPosition m_taskDelim = {};
-    /*!
-     * Start symbol of list item.
-     */
-    ListItemSymbol m_symbol = ListItemSymbol::Unknown;
-    /*!
-     * Offset to start new line with spaces.
-     */
-    mutable int m_offset = 0;
-
     Q_DISABLE_COPY(ListItem)
+
+    QScopedPointer<ListItemPrivate> m_d;
 }; // class ListItem
 
 //
@@ -1839,7 +1772,7 @@ private:
 /*!
  * \enum MD::ListLooseness
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief List looseness.
  *
@@ -1857,6 +1790,8 @@ enum class ListLooseness : int {
 // List
 //
 
+class ListPrivate;
+
 /*!
  * \class MD::List
  * \inmodule md4qt
@@ -1867,7 +1802,7 @@ enum class ListLooseness : int {
  * List in Markdown. This class is derived from MD::Block, but actually will has only
  * MD::ListItem as children.
  */
-class List final : public Block
+class MD4QT_EXPORT List final : public Block
 {
 public:
     /*!
@@ -1913,15 +1848,14 @@ public:
 private:
     Q_DISABLE_COPY(List)
 
-    /*!
-     * Looseness of the list.
-     */
-    ListLooseness m_looseness = ListLooseness::Unknown;
+    QScopedPointer<ListPrivate> m_d;
 }; // class List
 
 //
 // LinkBase
 //
+
+class LinkBasePrivate;
 
 /*!
  * \class MD::LinkBase
@@ -1934,7 +1868,7 @@ private:
  *
  * \sa MD::Link, MD::Image.
  */
-class LinkBase : public ItemWithOpts
+class MD4QT_EXPORT LinkBase : public ItemWithOpts
 {
 public:
     /*!
@@ -2060,38 +1994,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * URL.
-     */
-    QString m_url;
-    QString m_title;
-    /*!
-     * Not parsed content of link's description.
-     */
-    QString m_text;
-    /*!
-     * Markdown ontent of whole link.
-     */
-    QString m_markdownContent;
-    /*!
-     * Parsed content of link's description.
-     */
-    ParagraphSharedPointer m_p;
-    /*!
-     * Position of link's description.
-     */
-    WithPosition m_textPos = {};
-    /*!
-     * URL position.
-     */
-    WithPosition m_urlPos = {};
-
     Q_DISABLE_COPY(LinkBase)
+
+    QScopedPointer<LinkBasePrivate> m_d;
 }; // class LinkBase
 
 //
 // Image
 //
+
+class ImagePrivate;
 
 /*!
  * \class MD::Image
@@ -2102,7 +2014,7 @@ private:
  *
  * Image in Markdown.
  */
-class Image final : public LinkBase
+class MD4QT_EXPORT Image final : public LinkBase
 {
 public:
     /*!
@@ -2125,11 +2037,15 @@ public:
 
 private:
     Q_DISABLE_COPY(Image)
+
+    QScopedPointer<ImagePrivate> m_d;
 }; // class Image
 
 //
 // Link
 //
+
+class LinkPrivate;
 
 /*!
  * \class MD::Link
@@ -2141,7 +2057,7 @@ private:
  * Link in Markdown. Doesn't matter what kind of link it is - autolink, shortcut link,
  * GitHub flavored Markdown autolinks, all links will be stored in the document with this item.
  */
-class Link final : public LinkBase
+class MD4QT_EXPORT Link final : public LinkBase
 {
 public:
     /*!
@@ -2183,12 +2099,9 @@ public:
     void setImg(ImageSharedPointer i);
 
 private:
-    /*!
-     * Image of the link.
-     */
-    ImageSharedPointer m_img;
-
     Q_DISABLE_COPY(Link)
+
+    QScopedPointer<LinkPrivate> m_d;
 }; // class Link
 
 //
@@ -2198,7 +2111,7 @@ private:
 /*!
  * \enum MD::FensedCodeSymbol
  * \inmodule md4qt
- * \inheaderfile md4qt/doc.h
+ * \relates md4qt/doc.h
  *
  * \brief Fensed code symbol.
  *
@@ -2216,6 +2129,8 @@ enum class FensedCodeSymbol : int {
 // Code
 //
 
+class CodePrivate;
+
 /*!
  * \class MD::Code
  * \inmodule md4qt
@@ -2226,7 +2141,7 @@ enum class FensedCodeSymbol : int {
  * Block of code in Markdown. Used not only for fenced code blocks, indented code blocks, but
  * for code spans too.
  */
-class Code : public ItemWithOpts
+class MD4QT_EXPORT Code : public ItemWithOpts
 {
 public:
     /*!
@@ -2381,49 +2296,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Content of the code.
-     */
-    QString m_text;
-    /*!
-     * Original Markdown content.
-     */
-    QString m_markdowm;
-    /*!
-     * Is this code inline?
-     */
-    bool m_inlined = true;
-    /*!
-     * Is this code a fensed code block?
-     */
-    bool m_fensed = false;
-    /*!
-     * Syntax of the fensed code lock.
-     */
-    QString m_syntax;
-    /*!
-     * Position of start service characters.
-     */
-    WithPosition m_startDelim = {};
-    /*!
-     * Position of ending service characters.
-     */
-    WithPosition m_endDelim = {};
-    /*!
-     * Position of syntax of fensed code block.
-     */
-    WithPosition m_syntaxPos = {};
-    /*!
-     * Fensed code symbol.
-     */
-    FensedCodeSymbol m_fensedSymbol = FensedCodeSymbol::Unknown;
-
     Q_DISABLE_COPY(Code)
+
+    QScopedPointer<CodePrivate> m_d;
 }; // class Code
 
 //
 // Math
 //
+
+class MathPrivate;
 
 /*!
  * \class MD::Math
@@ -2434,7 +2316,7 @@ private:
  *
  * LaTeX math expression in Markdown.
  */
-class Math final : public Code
+class MD4QT_EXPORT Math final : public Code
 {
 public:
     /*!
@@ -2479,11 +2361,15 @@ public:
 
 private:
     Q_DISABLE_COPY(Math)
+
+    QScopedPointer<MathPrivate> m_d;
 }; // class Math
 
 //
 // TableCell
 //
+
+class TableCellPrivate;
 
 /*!
  * \class MD::TableCell
@@ -2496,7 +2382,7 @@ private:
  *
  * \sa MD::TableRow, MD::Table.
  */
-class TableCell final : public Block
+class MD4QT_EXPORT TableCell final : public Block
 {
 public:
     /*!
@@ -2529,11 +2415,15 @@ public:
 
 private:
     Q_DISABLE_COPY(TableCell)
+
+    QScopedPointer<TableCellPrivate> m_d;
 }; // class TableCell
 
 //
 // TableRow
 //
+
+class TableRowPrivate;
 
 /*!
  * \class MD::TableRow
@@ -2546,7 +2436,7 @@ private:
  *
  * \sa MD::TableCell, MD::Table.
  */
-class TableRow final : public Item
+class MD4QT_EXPORT TableRow final : public Item
 {
 public:
     /*!
@@ -2615,17 +2505,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * List of cells.
-     */
-    Cells m_cells;
-
     Q_DISABLE_COPY(TableRow)
+
+    QScopedPointer<TableRowPrivate> m_d;
 }; // class TableRow
 
 //
 // Table
 //
+
+class TablePrivate;
 
 /*!
  * \class MD::Table
@@ -2638,7 +2527,7 @@ private:
  *
  * \sa MD::TableCell, MD::TableRow.
  */
-class Table final : public Item
+class MD4QT_EXPORT Table final : public Item
 {
 public:
     /*!
@@ -2752,21 +2641,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Rows.
-     */
-    Rows m_rows;
-    /*!
-     * Columns' alignments.
-     */
-    ColumnsAlignments m_aligns;
-
     Q_DISABLE_COPY(Table)
+
+    QScopedPointer<TablePrivate> m_d;
 }; // class Table
 
 //
 // FootnoteRef
 //
+
+class FootnoteRefPrivate;
 
 /*!
  * \class MD::FootnoteRef
@@ -2778,7 +2662,7 @@ private:
  * Inline footnote reference in MD::Paragraph. Ususally renders as
  * superscript number.
  */
-class FootnoteRef final : public Text
+class MD4QT_EXPORT FootnoteRef final : public Text
 {
 public:
     /*!
@@ -2848,25 +2732,16 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * ID.
-     */
-    QString m_id;
-    /*!
-     * Markdown content.
-     */
-    QString m_markdownContent;
-    /*!
-     * Position of ID.
-     */
-    WithPosition m_idPos;
-
     Q_DISABLE_COPY(FootnoteRef)
+
+    QScopedPointer<FootnoteRefPrivate> m_d;
 }; // class FootnoteRef
 
 //
 // Footnote
 //
+
+class FootnotePrivate;
 
 /*!
  * \class MD::Footnote
@@ -2877,7 +2752,7 @@ private:
  *
  * Footnote block in Markdown.
  */
-class Footnote final : public Block
+class MD4QT_EXPORT Footnote final : public Block
 {
 public:
     /*!
@@ -2928,21 +2803,16 @@ public:
     void writeStartOfLine(QTextStream &stream) const override;
 
 private:
-    /*!
-     * Position of ID.
-     */
-    WithPosition m_idPos = {};
-    /*!
-     * Offset for new line beginning during serialisation.
-     */
-    mutable qsizetype m_offset = 0;
-
     Q_DISABLE_COPY(Footnote)
+
+    QScopedPointer<FootnotePrivate> m_d;
 }; // class Footnote
 
 //
 // Document
 //
+
+class DocumentPrivate;
 
 /*!
  * \class MD::Document
@@ -2953,7 +2823,7 @@ private:
  *
  * Markdown document.
  */
-class Document final : public Block
+class MD4QT_EXPORT Document final : public Block
 {
 public:
     /*!
@@ -2980,21 +2850,34 @@ public:
      * Type of a smart pointer to footnote.
      */
     using FootnoteSharedPointer = QSharedPointer<Footnote>;
+
+    struct FootnoteWithLabelPrivate;
+
     /*!
      * \class MD::Document::FootnoteWithLabel
      * \inmodule md4qt
      *
      * Footnote with its original label.
      */
-    struct FootnoteWithLabel {
+    struct MD4QT_EXPORT FootnoteWithLabel {
+        FootnoteWithLabel();
+        FootnoteWithLabel(const QString &label,
+                          FootnoteSharedPointer f);
+        ~FootnoteWithLabel();
+
+        FootnoteWithLabel(const FootnoteWithLabel &other);
+        FootnoteWithLabel &operator=(const FootnoteWithLabel &other);
         /*!
-         * Pointer to footnote.
+         * Returns pointer to footnote.
          */
-        FootnoteSharedPointer m_footnote;
+        FootnoteSharedPointer footnote() const;
         /*!
-         * Original label (as was in Markdown).
+         * Returns original label (as was in Markdown).
          */
-        QString m_originalLabel;
+        const QString &originalLabel() const;
+
+    private:
+        QScopedPointer<FootnoteWithLabelPrivate> m_d;
     }; // struct FootnoteWithLabel
     /*!
      * \typealias MD::Document::Footnotes
@@ -3159,24 +3042,9 @@ public:
                SerialiseHelper *helper) const override;
 
 private:
-    /*!
-     * Map of footnotes.
-     */
-    Footnotes m_footnotes;
-    /*!
-     * Map of shortcut links.
-     */
-    LabeledLinks m_labeledLinks;
-    /*!
-     * Map of headings.
-     */
-    LabeledHeadings m_labeledHeadings;
-    /*!
-     * Auxiliary map for resolving headings' ids labels.
-     */
-    AuxLabelsMap m_auxLabelsMap;
-
     Q_DISABLE_COPY(Document)
+
+    QScopedPointer<DocumentPrivate> m_d;
 }; // class Document;
 
 } /* namespace MD */

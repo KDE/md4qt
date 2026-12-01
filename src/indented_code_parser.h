@@ -8,9 +8,15 @@
 
 // md4qt include
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class IndentedCodeParserPrivate;
 
 /*!
  * \class MD::IndentedCodeParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Indented code parser.
  */
-class IndentedCodeParser : public BlockParser
+class MD4QT_EXPORT IndentedCodeParser : public BlockParser
 {
 public:
     explicit IndentedCodeParser(Parser *parser);
@@ -153,8 +159,9 @@ public:
                        Context &ctx) const override;
 
 private:
-    QSharedPointer<Code> m_code;
-    qsizetype m_emptyLinesCount = 0;
+    Q_DISABLE_COPY(IndentedCodeParser)
+
+    QScopedPointer<IndentedCodeParserPrivate> m_d;
 }; // class IndentedCodeParser
 
 } /* namespace MD */

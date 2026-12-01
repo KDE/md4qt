@@ -6,6 +6,7 @@
 // md4qt include.
 #include "yaml_parser.h"
 #include "text_stream.h"
+#include "utils.h"
 
 namespace MD
 {
@@ -17,13 +18,63 @@ static const QString s_endString = QStringLiteral("...");
 // YAMLHeader
 //
 
-YAMLHeader::YAMLHeader() = default;
+class YAMLHeaderPrivate
+{
+public:
+    /*
+     * YAML content.
+     */
+    QString m_yaml;
+    /*
+     * Start delimiter of YAML block.
+     */
+    WithPosition m_startDelim;
+    /*
+     * End delimitier of YAML block.
+     */
+    WithPosition m_endDelim;
+};
+
+YAMLHeader::YAMLHeader()
+    : m_d(new YAMLHeaderPrivate)
+{
+}
 
 YAMLHeader::~YAMLHeader() = default;
 
 ItemType YAMLHeader::type() const
 {
     return ItemType::YamlHeader;
+}
+
+const QString &YAMLHeader::yaml() const
+{
+    return m_d->m_yaml;
+}
+
+void YAMLHeader::setYaml(const QString &y)
+{
+    m_d->m_yaml = y;
+}
+
+const WithPosition &YAMLHeader::startDelim() const
+{
+    return m_d->m_startDelim;
+}
+
+void YAMLHeader::setStartDelim(const WithPosition &p)
+{
+    m_d->m_startDelim = p;
+}
+
+const WithPosition &YAMLHeader::endDelim() const
+{
+    return m_d->m_endDelim;
+}
+
+void YAMLHeader::setEndDelim(const WithPosition &p)
+{
+    m_d->m_endDelim = p;
 }
 
 QSharedPointer<Item> YAMLHeader::clone(Document *doc) const
@@ -53,8 +104,15 @@ void YAMLHeader::write(QTextStream &stream,
 // YAMLParser
 //
 
+class YAMLParserPrivate
+{
+public:
+    QSharedPointer<YAMLHeader> m_yaml;
+};
+
 YAMLParser::YAMLParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new YAMLParserPrivate)
 {
 }
 
@@ -73,7 +131,7 @@ BlockState YAMLParser::check(Line &currentLine,
 
     skipSpaces(currentLine);
 
-    if (currentLine.view().trimmed() == s_startString && currentLine.position() == 0 && lState.m_pos == 0) {
+    if (currentLine.view().trimmed() == s_startString && currentLine.position() == 0 && lState.pos() == 0) {
         if (currentLine.lineNumber() != 0) {
             auto line = stream.moveTo(0);
 
@@ -139,31 +197,31 @@ BlockState YAMLParser::process(Line &currentLine,
                                const QString &,
                                QStringList &)
 {
-    if (!m_yaml) {
+    if (!m_d->m_yaml) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
             return BlockState::NotStartedYet;
         }
 
-        m_yaml = QSharedPointer<YAMLHeader>::create();
-        m_yaml->setStartColumn(currentLine.position());
-        m_yaml->setStartLine(currentLine.lineNumber());
+        m_d->m_yaml = QSharedPointer<YAMLHeader>::create();
+        m_d->m_yaml->setStartColumn(currentLine.position());
+        m_d->m_yaml->setStartLine(currentLine.lineNumber());
 
-        m_yaml->setStartDelim(
+        m_d->m_yaml->setStartDelim(
             {currentLine.position(), currentLine.lineNumber(), currentLine.length() - 1, currentLine.lineNumber()});
-        parent->appendItem(m_yaml);
-        ctx.setItem(m_yaml.get());
+        parent->appendItem(m_d->m_yaml);
+        ctx.setItem(m_d->m_yaml.get());
 
         return BlockState::Continue;
     } else {
         const auto str = currentLine.view().trimmed();
 
         if (str == s_startString || str == s_endString) {
-            m_yaml->setEndDelim(
+            m_d->m_yaml->setEndDelim(
                 {currentLine.position(), currentLine.lineNumber(), currentLine.length() - 1, currentLine.lineNumber()});
-            m_yaml->setEndColumn(currentLine.length() - 1);
-            m_yaml->setEndLine(currentLine.lineNumber());
+            m_d->m_yaml->setEndColumn(currentLine.length() - 1);
+            m_d->m_yaml->setEndLine(currentLine.lineNumber());
 
             currentLine.skip();
 
@@ -172,13 +230,13 @@ BlockState YAMLParser::process(Line &currentLine,
 
         QString yaml;
 
-        if (!m_yaml->yaml().isEmpty()) {
+        if (!m_d->m_yaml->yaml().isEmpty()) {
             yaml.append(s_newLineChar);
         }
 
         yaml.append(currentLine.slicedCopy(0));
 
-        m_yaml->setYaml(m_yaml->yaml() + yaml);
+        m_d->m_yaml->setYaml(m_d->m_yaml->yaml() + yaml);
 
         return BlockState::Continue;
     }
@@ -191,7 +249,7 @@ void YAMLParser::reset(Context &)
 
 void YAMLParser::resetOnAllContexts()
 {
-    m_yaml.reset();
+    m_d->m_yaml.reset();
 }
 
 bool YAMLParser::mayBreakParagraph(Line &,

@@ -8,18 +8,30 @@
 
 // md4qt include.
 #include "constants.h"
+#include "md4qt_export.h"
 
 // Qt include.
 #include <QHash>
+#include <QScopedPointer>
 #include <QString>
 #include <QStringView>
 #include <QTextStream>
 
 // C++ include.
+#include <memory>
 #include <utility>
+
+/*!
+ * \headerfile md4qt/text_stream.h
+ * \inmodule md4qt
+ * \title Text Streams
+ * \brief Different text streams.
+ */
 
 namespace MD
 {
+
+class LinePrivate;
 
 /*!
  * \class MD::Line
@@ -32,7 +44,7 @@ namespace MD
  * characters transparently for a developer. Current column in this class takes into account
  * a tabulation as needed.
  */
-class Line
+class MD4QT_EXPORT Line
 {
 public:
     Line();
@@ -45,93 +57,60 @@ public:
      */
     Line(QStringView v,
          qsizetype ln);
+    ~Line();
+
+    Line(const Line &other);
+    Line &operator=(const Line &other);
+
+    Line(Line &&other) noexcept;
+    Line &operator=(Line &&other) noexcept;
 
     /*!
      * Returns column of the current character (taking into account variable length of tabulations).
      */
-    inline qsizetype column() const
-    {
-        return m_currentState.m_column;
-    }
+    qsizetype column() const;
 
     /*!
      * Returns position of the current charcter in the string (where tabulation is one character).
      */
-    inline qsizetype position() const
-    {
-        return m_currentState.m_pos;
-    }
+    qsizetype position() const;
 
     /*!
      * Move current character to the end of string.
      */
-    void skip()
-    {
-        m_currentState.m_pos = length();
-    }
+    void skip();
 
     /*!
      * Returns length of the string.
      */
-    inline qsizetype length() const
-    {
-        return m_view.length();
-    }
+    qsizetype length() const;
 
     /*!
      * Returns line number.
      */
-    inline qsizetype lineNumber() const
-    {
-        return m_lineNumber;
-    }
+    qsizetype lineNumber() const;
 
     /*!
      * Returns previous character.
      */
-    inline QChar prevChar() const
-    {
-        return (m_currentState.m_pos > 0 ? convert(m_view[m_currentState.m_pos - 1]) : QChar());
-    }
+    QChar prevChar() const;
 
     /*!
      * Return current character.
      */
-    inline QChar currentChar() const
-    {
-        return (m_currentState.m_pos < length() ? convert(m_view[m_currentState.m_pos]) : QChar());
-    }
+    QChar currentChar() const;
 
     /*!
      * Returns next character.
      */
-    inline QChar nextChar()
-    {
-        if (m_currentState.m_pos + 1 < length()) {
-            if (m_view[m_currentState.m_pos] == s_tabChar) {
-                m_currentState.m_column += s_tabSize - m_currentState.m_column % s_tabSize;
-            } else {
-                ++m_currentState.m_column;
-            }
-
-            return convert(m_view[++m_currentState.m_pos]);
-        } else {
-            if (m_currentState.m_pos < length()) {
-                m_currentState.m_pos = length();
-                ++m_currentState.m_column;
-            }
-
-            return {};
-        }
-    }
+    QChar nextChar();
 
     /*!
      * Returns whether this string is empty.
      */
-    inline bool isEmpty() const
-    {
-        return m_view.isEmpty();
-    }
+    bool isEmpty() const;
+
+    struct StatePrivate;
 
     /*!
      * \class MD::Line::State
@@ -142,62 +121,68 @@ public:
      *
      * State of the line.
      */
-    struct State {
+    struct MD4QT_EXPORT State {
         State();
         State(qsizetype column,
               qsizetype pos);
+        ~State();
+
+        State(const State &other);
+        State &operator=(const State &other);
+
+        State(State &&other) noexcept;
+        State &operator=(State &&other) noexcept;
 
         /*!
-         * Column.
+         * Returns column.
          */
-        qsizetype m_column = 0;
+        qsizetype column() const;
         /*!
-         * Position.
+         * Returns position.
          */
-        qsizetype m_pos = 0;
+        qsizetype pos() const;
+
+        /*!
+         * Returns column.
+         */
+        qsizetype &column();
+        /*!
+         * Returns position.
+         */
+        qsizetype &pos();
+
+    private:
+        std::unique_ptr<StatePrivate> m_d;
     }; // struct State
 
     /*!
      * Save state.
      */
-    inline void saveState()
-    {
-        m_savedState = m_currentState;
-    }
+    void saveState();
 
     /*!
      * Restore state.
      *
      * \a state State.
      */
-    inline void restoreState(const State *state = nullptr)
-    {
-        m_currentState = (state ? *state : m_savedState);
-    }
+    void restoreState(const State *state = nullptr);
 
     /*!
      * Returns current state.
      */
-    inline State currentState() const
-    {
-        return m_currentState;
-    }
+    State currentState() const;
 
     /*!
      * Returns view.
      */
-    inline const QStringView &view() const
-    {
-        return m_view;
-    }
+    const QStringView &view() const;
 
     /*!
      * Returns whether line at end.
      */
-    inline bool atEnd() const
-    {
-        return (position() == length());
-    }
+    bool atEnd() const;
+
+    struct RollbackLinePrivate;
 
     /*!
      * \class MD::Line::RollbackLine
@@ -208,25 +193,26 @@ public:
      *
      * Auxiliary struct to make a rollback of line state on destruction. On construction state will be saved.
      */
-    struct RollbackLine {
+    struct MD4QT_EXPORT RollbackLine {
         explicit RollbackLine(Line &line);
         ~RollbackLine();
+
+        RollbackLine(const RollbackLine &other);
+        RollbackLine &operator=(const RollbackLine &other);
+
+        RollbackLine(RollbackLine &&other) noexcept;
+        RollbackLine &operator=(RollbackLine &&other) noexcept;
 
         void enable(bool on = true);
 
     private:
-        Line &m_line;
-        State m_state;
-        bool m_enabled = true;
+        std::unique_ptr<RollbackLinePrivate> m_d;
     }; // struct RollbackLine
 
     /*!
      * Make a rollback point.
      */
-    inline RollbackLine makeRollbackObject()
-    {
-        return RollbackLine(*this);
-    }
+    RollbackLine makeRollbackObject();
 
     /*!
      * Returns sliced copy of string.
@@ -235,15 +221,8 @@ public:
      *
      * \a len Length.
      */
-    inline QString slicedCopy(qsizetype pos,
-                              qsizetype len = -1) const
-    {
-        if (len == -1) {
-            len = length() - pos;
-        }
-
-        return QString(view().sliced(pos, len)).replace(QChar(), s_replaceChar);
-    }
+    QString slicedCopy(qsizetype pos,
+                       qsizetype len = -1) const;
 
     /*!
      * Returns sliced line.
@@ -252,34 +231,17 @@ public:
      *
      * \a len Length.
      */
-    inline Line sliced(qsizetype pos,
-                       qsizetype len = -1)
-    {
-        if (len == -1) {
-            len = length() - pos;
-        }
-
-        return Line(view().sliced(pos, len), m_lineNumber);
-    }
+    Line sliced(qsizetype pos,
+                qsizetype len = -1);
 
 private:
-    inline QChar convert(const QChar &c) const
-    {
-        if (c.isNull()) {
-            return s_replaceChar;
-        } else if (c == s_tabChar) {
-            return s_spaceChar;
-        } else {
-            return c;
-        }
-    }
+    QChar convert(const QChar &c) const;
 
 private:
-    QStringView m_view;
-    qsizetype m_lineNumber = 0;
-    State m_currentState;
-    State m_savedState;
+    std::unique_ptr<LinePrivate> m_d;
 }; // class Line
+
+class TextStreamBasePrivate;
 
 /*!
  * \class MD::TextStreamBase
@@ -290,9 +252,10 @@ private:
  *
  * This is common things for text streams used for splitting string into lines.
  */
-class TextStreamBase
+class MD4QT_EXPORT TextStreamBase
 {
 protected:
+    TextStreamBase();
     virtual ~TextStreamBase();
 
 public:
@@ -311,6 +274,8 @@ public:
      */
     Line currentLine();
 
+    struct StatePrivate;
+
     /*!
      * \class MD::TextStreamBase::State
      * \inmodule md4qt
@@ -320,19 +285,44 @@ public:
      *
      * State of the stream.
      */
-    struct State {
+    struct MD4QT_EXPORT State {
+        State();
+        ~State();
+
+        State(const State &other);
+        State &operator=(const State &other);
+
+        State(State &&other) noexcept;
+        State &operator=(State &&other) noexcept;
+
         /*!
-         * Current position in stream.
+         * Returns current position in stream.
          */
-        qsizetype m_pos = 0;
+        qsizetype pos() const;
         /*!
-         * Current line number.
+         * Returns current line number.
          */
-        qsizetype m_lineNumber = 0;
+        qsizetype lineNumber() const;
         /*!
-         * Last read symbol is a line ending.
+         * Returns last read symbol is a line ending.
          */
-        bool m_lastLineEnding = false;
+        bool lastLineEnding() const;
+
+        /*!
+         * Returns current position in stream.
+         */
+        qsizetype &pos();
+        /*!
+         * Returns current line number.
+         */
+        qsizetype &lineNumber();
+        /*!
+         * Returns last read symbol is a line ending.
+         */
+        bool &lastLineEnding();
+
+    private:
+        std::unique_ptr<StatePrivate> m_d;
     }; // struct state
 
     /*!
@@ -386,17 +376,29 @@ protected:
 
 protected:
     /*!
-     * Current state of the stream.
+     * Returns current state of the stream.
      */
-    State m_current;
+    State &current();
     /*!
      * Saved state.
      */
-    State m_saved;
+    State &saved();
+    /*!
+     * Returns current state of the stream.
+     */
+    const State &current() const;
+    /*!
+     * Saved state.
+     */
+    const State &saved() const;
 
 private:
-    QHash<qsizetype, std::pair<QStringView, State>> m_hashedLines;
+    Q_DISABLE_COPY(TextStreamBase)
+
+    QScopedPointer<TextStreamBasePrivate> m_d;
 }; // class TextStreamBase
+
+class TextStreamPrivate;
 
 /*!
  * \class MD::TextStream
@@ -407,10 +409,11 @@ private:
  *
  * Text stream which task is to split string into lines. It handles "\n", "\r", "\r\n" correctly.
  */
-class TextStream final : public TextStreamBase
+class MD4QT_EXPORT TextStream final : public TextStreamBase
 {
 public:
     explicit TextStream(QTextStream &stream);
+    ~TextStream() override;
 
     bool atEnd() const override;
 
@@ -421,8 +424,12 @@ protected:
     qsizetype length() const override;
 
 private:
-    QString m_data;
+    Q_DISABLE_COPY(TextStream)
+
+    QScopedPointer<TextStreamPrivate> m_d;
 }; // class TextStream
+
+class ParagraphStreamPrivate;
 
 /*!
  * \class MD::ParagraphStream
@@ -433,13 +440,13 @@ private:
  *
  * Text stream for paragraph processing.
  */
-class ParagraphStream final
+class MD4QT_EXPORT ParagraphStream final
 {
 public:
     /*!
      * \inmodule md4qt
      * \typealias MD::ParagraphStream::HashedLines
-     * \inheaderfile md4qt/text_stream.h
+     * \relates md4qt/text_stream.h
      *
      * \brief Type of hashed lines.
      */
@@ -448,6 +455,7 @@ public:
     ParagraphStream(const HashedLines &lines,
                     qsizetype firstLineNumber,
                     qsizetype lastLineNumber);
+    ~ParagraphStream();
 
     /*!
      * Returns next line.
@@ -459,6 +467,8 @@ public:
      */
     bool atEnd() const;
 
+    struct StatePrivate;
+
     /*!
      * \class MD::ParagraphStream::State
      * \inmodule md4qt
@@ -468,14 +478,30 @@ public:
      *
      * State of the stream.
      */
-    struct State {
+    struct MD4QT_EXPORT State {
+        State();
+        ~State();
+
+        State(const State &other);
+        State &operator=(const State &other);
+
+        State(State &&other) noexcept;
+        State &operator=(State &&other) noexcept;
+
         /*!
-         * Current line number.
+         * Returns current line number.
          */
-        qsizetype m_lineNumber = 0;
+        qsizetype lineNumber() const;
+        /*!
+         * Returns current line number.
+         */
+        qsizetype &lineNumber();
 
         bool operator==(const State &other) const;
         bool operator!=(const State &other) const;
+
+    private:
+        std::unique_ptr<StatePrivate> m_d;
     }; // struct state
 
     /*!
@@ -503,10 +529,9 @@ public:
     State currentState() const;
 
 private:
-    HashedLines m_lines;
-    State m_currentState;
-    State m_savedState;
-    qsizetype m_lastLineNumber;
+    Q_DISABLE_COPY(ParagraphStream)
+
+    QScopedPointer<ParagraphStreamPrivate> m_d;
 }; // class ParagraphStream
 
 } /* namespace MD */

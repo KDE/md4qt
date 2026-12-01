@@ -20,8 +20,49 @@
 namespace MD
 {
 
+enum class RefLinkState {
+    Wrong,
+    Continue,
+    Finished
+}; // enum class RefLinkState
+
+enum class RefLinkParserStage {
+    // [
+    S0,
+    // label
+    S1,
+    // ]:
+    S2,
+    // url
+    S3,
+    // title
+    S4,
+    SF
+}; // enum class RefLinkParserStage
+
+class ParagraphParserPrivate
+{
+public:
+    QSharedPointer<Paragraph> m_paragraph;
+    QSharedPointer<Link> m_reference;
+    qsizetype m_startLine = -1;
+    RefLinkParserStage m_refLinkStage = RefLinkParserStage::S0;
+    QString m_refLinkLabel;
+    QString m_refLinkTitle;
+    QString m_refMdContent;
+    WithPosition m_refLinkTextPos;
+    WithPosition m_refLinkUrlPos;
+    WithPosition m_refLinkTitlePos;
+    QChar m_refLinkTitleStartChar;
+    bool m_wasSpace = false;
+    bool m_finished = false;
+    int m_refLinkStartParenthesisCount = 0;
+    qsizetype m_refLinkTitleStartPos = -1;
+};
+
 ParagraphParser::ParagraphParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new ParagraphParserPrivate)
 {
 }
 
@@ -29,18 +70,18 @@ ParagraphParser::~ParagraphParser() = default;
 
 void ParagraphParser::clearRefLink()
 {
-    m_reference.reset();
-    m_refLinkLabel.clear();
-    m_refLinkTitle.clear();
-    m_refMdContent.clear();
-    m_wasSpace = false;
-    m_refLinkStage = RefLinkParserStage::S0;
-    m_refLinkTextPos = {};
-    m_refLinkUrlPos = {};
-    m_refLinkTitlePos = {};
-    m_refLinkTitleStartChar = {};
-    m_refLinkStartParenthesisCount = 0;
-    m_refLinkTitleStartPos = -1;
+    m_d->m_reference.reset();
+    m_d->m_refLinkLabel.clear();
+    m_d->m_refLinkTitle.clear();
+    m_d->m_refMdContent.clear();
+    m_d->m_wasSpace = false;
+    m_d->m_refLinkStage = RefLinkParserStage::S0;
+    m_d->m_refLinkTextPos = {};
+    m_d->m_refLinkUrlPos = {};
+    m_d->m_refLinkTitlePos = {};
+    m_d->m_refLinkTitleStartChar = {};
+    m_d->m_refLinkStartParenthesisCount = 0;
+    m_d->m_refLinkTitleStartPos = -1;
 }
 
 inline bool isRefLinkStage0(Line &currentLine,
@@ -50,11 +91,11 @@ inline bool isRefLinkStage0(Line &currentLine,
             && currentLine.currentChar() == s_leftSquareBracketChar);
 }
 
-ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &currentLine,
-                                                                     QSharedPointer<Document> doc,
-                                                                     const Context &ctx,
-                                                                     const QString &path,
-                                                                     const QString &fileName)
+RefLinkState ParagraphParser::checkForReferenceLink(Line &currentLine,
+                                                    QSharedPointer<Document> doc,
+                                                    const Context &ctx,
+                                                    const QString &path,
+                                                    const QString &fileName)
 {
     Line::State st;
 
@@ -71,7 +112,7 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
     bool makeReturnWrongOnFail = false;
 
     {
-        if (m_refLinkStage == RefLinkParserStage::S4) {
+        if (m_d->m_refLinkStage == RefLinkParserStage::S4) {
             const auto st = currentLine.currentState();
 
             skipSpaces(currentLine);
@@ -86,8 +127,8 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
         }
     }
 
-    if (!m_reference) {
-        m_reference = QSharedPointer<Link>::create();
+    if (!m_d->m_reference) {
+        m_d->m_reference = QSharedPointer<Link>::create();
     }
 
     st = currentLine.currentState();
@@ -95,26 +136,26 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
     ReverseSolidusHandler rs;
     qsizetype start = currentLine.position();
 
-    if (!m_refMdContent.isEmpty()) {
-        m_refMdContent.append(s_newLineChar);
+    if (!m_d->m_refMdContent.isEmpty()) {
+        m_d->m_refMdContent.append(s_newLineChar);
     }
 
     while (currentLine.position() < currentLine.length()) {
         if (!rs.process(currentLine.currentChar())) {
             auto doBreak = false;
 
-            switch (m_refLinkStage) {
+            switch (m_d->m_refLinkStage) {
             // [
             case RefLinkParserStage::S0: {
                 skipSpaces(currentLine);
 
                 if (isRefLinkStage0(currentLine, ctx)) {
-                    m_reference->setStartColumn(currentLine.position());
+                    m_d->m_reference->setStartColumn(currentLine.position());
                     start = currentLine.position();
-                    m_reference->setStartLine(currentLine.lineNumber());
+                    m_d->m_reference->setStartLine(currentLine.lineNumber());
                     currentLine.nextChar();
                     rs.next();
-                    m_refLinkStage = RefLinkParserStage::S1;
+                    m_d->m_refLinkStage = RefLinkParserStage::S1;
                 } else {
                     return returnWrong();
                 }
@@ -125,13 +166,13 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
                 QString label;
 
                 if (currentLine.currentChar() == s_rightSquareBracketChar && !rs.isPrevReverseSolidus()) {
-                    m_refLinkStage = RefLinkParserStage::S2;
+                    m_d->m_refLinkStage = RefLinkParserStage::S2;
                     break;
                 }
 
                 if (currentLine.position() < currentLine.length()) {
-                    m_refLinkTextPos.setStartColumn(currentLine.position());
-                    m_refLinkTextPos.setStartLine(currentLine.lineNumber());
+                    m_d->m_refLinkTextPos.setStartColumn(currentLine.position());
+                    m_d->m_refLinkTextPos.setStartLine(currentLine.lineNumber());
                 }
 
                 skipSpaces(currentLine);
@@ -143,7 +184,7 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
 
                     if (currentLine.currentChar() == s_rightSquareBracketChar && !rs.isPrevReverseSolidus()) {
                         if (!label.simplified().isEmpty()) {
-                            m_refLinkStage = RefLinkParserStage::S2;
+                            m_d->m_refLinkStage = RefLinkParserStage::S2;
                             break;
                         } else {
                             return returnWrong();
@@ -151,8 +192,8 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
                     }
 
                     label.append(currentLine.currentChar());
-                    m_refLinkTextPos.setEndColumn(currentLine.position());
-                    m_refLinkTextPos.setEndLine(currentLine.lineNumber());
+                    m_d->m_refLinkTextPos.setEndColumn(currentLine.position());
+                    m_d->m_refLinkTextPos.setEndLine(currentLine.lineNumber());
 
                     currentLine.nextChar();
                     rs.next();
@@ -160,11 +201,11 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
                 }
 
                 if (!label.isEmpty()) {
-                    if (!m_refLinkLabel.isEmpty()) {
-                        m_refLinkLabel.append(s_spaceChar);
+                    if (!m_d->m_refLinkLabel.isEmpty()) {
+                        m_d->m_refLinkLabel.append(s_spaceChar);
                     }
 
-                    m_refLinkLabel.append(label.simplified());
+                    m_d->m_refLinkLabel.append(label.simplified());
                 }
             } break;
 
@@ -175,16 +216,16 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
 
                 if (currentLine.currentChar() == s_colonChar
                     && !rs.isPrevReverseSolidus()
-                    && m_refLinkLabel.length()
-                    && m_refLinkLabel.length() < 1000) {
-                    m_refLinkLabel = s_numberSignChar
-                        + m_refLinkLabel.toCaseFolded().toUpper()
+                    && m_d->m_refLinkLabel.length()
+                    && m_d->m_refLinkLabel.length() < 1000) {
+                    m_d->m_refLinkLabel = s_numberSignChar
+                        + m_d->m_refLinkLabel.toCaseFolded().toUpper()
                         + s_solidusChar
                         + (path.isEmpty() ? QString() : path + s_solidusChar)
                         + fileName;
                     currentLine.nextChar();
                     rs.next();
-                    m_refLinkStage = RefLinkParserStage::S3;
+                    m_d->m_refLinkStage = RefLinkParserStage::S3;
                 } else {
                     return returnWrong();
                 }
@@ -193,13 +234,13 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
             // url
             case RefLinkParserStage::S3: {
                 skipSpaces(currentLine);
-                m_refLinkUrlPos.setStartColumn(currentLine.position());
-                m_refLinkUrlPos.setStartLine(currentLine.lineNumber());
+                m_d->m_refLinkUrlPos.setStartColumn(currentLine.position());
+                m_d->m_refLinkUrlPos.setStartLine(currentLine.lineNumber());
 
                 const auto startUrlPos = currentLine.position();
 
                 if (currentLine.position() == currentLine.length()) {
-                    m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
+                    m_d->m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
                     return RefLinkState::Continue;
                 }
 
@@ -208,8 +249,8 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
 
                     auto url = currentLine.slicedCopy(startUrlPos, endUrlPos - startUrlPos + 1);
 
-                    m_refLinkUrlPos.setEndColumn(endUrlPos);
-                    m_refLinkUrlPos.setEndLine(currentLine.lineNumber());
+                    m_d->m_refLinkUrlPos.setEndColumn(endUrlPos);
+                    m_d->m_refLinkUrlPos.setEndLine(currentLine.lineNumber());
 
                     replaceEntity(url);
                     removeBackslashes(url);
@@ -232,15 +273,16 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
                         }
                     }
 
-                    m_reference->setUrl(url);
-                    m_reference->setUrlPos(m_refLinkUrlPos);
-                    m_reference->setEndColumn(m_refLinkUrlPos.endColumn());
-                    m_reference->setEndLine(m_refLinkUrlPos.endLine());
-                    m_refLinkStage = RefLinkParserStage::S4;
-                    m_wasSpace = currentLine.currentChar().isSpace() || currentLine.position() == currentLine.length();
+                    m_d->m_reference->setUrl(url);
+                    m_d->m_reference->setUrlPos(m_d->m_refLinkUrlPos);
+                    m_d->m_reference->setEndColumn(m_d->m_refLinkUrlPos.endColumn());
+                    m_d->m_reference->setEndLine(m_d->m_refLinkUrlPos.endLine());
+                    m_d->m_refLinkStage = RefLinkParserStage::S4;
+                    m_d->m_wasSpace =
+                        currentLine.currentChar().isSpace() || currentLine.position() == currentLine.length();
 
                     if (currentLine.position() == currentLine.length()) {
-                        m_startLine = currentLine.lineNumber() + 1;
+                        m_d->m_startLine = currentLine.lineNumber() + 1;
                     }
                 } else {
                     return returnWrong();
@@ -252,12 +294,12 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
                 skipSpaces(currentLine);
 
                 if (currentLine.position() == currentLine.length()
-                    && m_refLinkUrlPos.startLine() == currentLine.lineNumber()) {
-                    m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
+                    && m_d->m_refLinkUrlPos.startLine() == currentLine.lineNumber()) {
+                    m_d->m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
                     return RefLinkState::Continue;
                 }
 
-                if (!m_wasSpace) {
+                if (!m_d->m_wasSpace) {
                     return returnWrong();
                 }
 
@@ -265,63 +307,63 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
 
                 bool endStarted = false;
                 const auto title = readLinkTitle(currentLine,
-                                                 m_refLinkTitleStartChar,
-                                                 m_refLinkStartParenthesisCount,
-                                                 m_refLinkTitleStartPos,
+                                                 m_d->m_refLinkTitleStartChar,
+                                                 m_d->m_refLinkStartParenthesisCount,
+                                                 m_d->m_refLinkTitleStartPos,
                                                  endStarted);
                 if (!title.isEmpty()) {
-                    if (!m_refLinkTitle.isEmpty()) {
-                        m_refLinkTitle.append(s_newLineChar);
+                    if (!m_d->m_refLinkTitle.isEmpty()) {
+                        m_d->m_refLinkTitle.append(s_newLineChar);
                     }
-                    m_refLinkTitle.append(title);
+                    m_d->m_refLinkTitle.append(title);
                 }
 
-                if (m_refLinkTitlePos.startLine() == -1 && !m_refLinkTitleStartChar.isNull()) {
-                    m_refLinkTitlePos.setStartColumn(titleStartPos);
-                    m_refLinkTitlePos.setStartLine(currentLine.lineNumber());
+                if (m_d->m_refLinkTitlePos.startLine() == -1 && !m_d->m_refLinkTitleStartChar.isNull()) {
+                    m_d->m_refLinkTitlePos.setStartColumn(titleStartPos);
+                    m_d->m_refLinkTitlePos.setStartLine(currentLine.lineNumber());
                 }
 
                 if ((endStarted || (title.isEmpty() && !isEmptyLine(currentLine)))
-                    && m_refLinkStartParenthesisCount
-                    && currentLine.lineNumber() == m_refLinkUrlPos.endLine()) {
+                    && m_d->m_refLinkStartParenthesisCount
+                    && currentLine.lineNumber() == m_d->m_refLinkUrlPos.endLine()) {
                     return returnWrong();
                 }
 
-                if (!m_refLinkStartParenthesisCount) {
-                    if (m_refLinkTitleStartChar.isNull()
-                        && currentLine.lineNumber() == m_refLinkUrlPos.endLine()
+                if (!m_d->m_refLinkStartParenthesisCount) {
+                    if (m_d->m_refLinkTitleStartChar.isNull()
+                        && currentLine.lineNumber() == m_d->m_refLinkUrlPos.endLine()
                         && currentLine.position() < currentLine.length()) {
                         return returnWrong();
                     }
 
-                    if (!m_refLinkTitleStartChar.isNull()) {
-                        m_refLinkTextPos.setStartColumn(m_refLinkTitleStartPos);
-                        m_refLinkTitlePos.setEndColumn(currentLine.position() - 1);
-                        m_refLinkTitlePos.setEndLine(currentLine.lineNumber());
+                    if (!m_d->m_refLinkTitleStartChar.isNull()) {
+                        m_d->m_refLinkTextPos.setStartColumn(m_d->m_refLinkTitleStartPos);
+                        m_d->m_refLinkTitlePos.setEndColumn(currentLine.position() - 1);
+                        m_d->m_refLinkTitlePos.setEndLine(currentLine.lineNumber());
                     }
 
-                    m_refLinkStage = RefLinkParserStage::SF;
+                    m_d->m_refLinkStage = RefLinkParserStage::SF;
 
-                    if (m_refLinkTitlePos.startColumn() != -1) {
+                    if (m_d->m_refLinkTitlePos.startColumn() != -1) {
                         makeReturnWrongOnFail = false;
 
                         skipSpaces(currentLine);
 
                         if (currentLine.position() != currentLine.length()) {
-                            if (m_refLinkUrlPos.startLine() == m_refLinkTitlePos.startLine()) {
+                            if (m_d->m_refLinkUrlPos.startLine() == m_d->m_refLinkTitlePos.startLine()) {
                                 return returnWrong();
                             } else {
-                                m_refLinkTitlePos = {};
+                                m_d->m_refLinkTitlePos = {};
                             }
                         } else {
-                            m_startLine = currentLine.lineNumber() + 1;
+                            m_d->m_startLine = currentLine.lineNumber() + 1;
                         }
                     }
                 }
             } break;
 
             default: {
-                if (m_refLinkTitlePos.startColumn() == -1) {
+                if (m_d->m_refLinkTitlePos.startColumn() == -1) {
                     currentLine.restoreState(&st);
                     doBreak = true;
                 }
@@ -337,11 +379,11 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
         }
     }
 
-    if (!(m_refLinkStage == RefLinkParserStage::SF && m_refLinkTitlePos.startColumn() == -1)) {
-        m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
+    if (!(m_d->m_refLinkStage == RefLinkParserStage::SF && m_d->m_refLinkTitlePos.startColumn() == -1)) {
+        m_d->m_refMdContent.append(currentLine.slicedCopy(start, currentLine.length() - start));
     }
 
-    switch (m_refLinkStage) {
+    switch (m_d->m_refLinkStage) {
     case RefLinkParserStage::SF: {
         insertRefLink(doc, currentLine.lineNumber() + 1);
 
@@ -357,29 +399,30 @@ ParagraphParser::RefLinkState ParagraphParser::checkForReferenceLink(Line &curre
 qsizetype ParagraphParser::insertRefLink(QSharedPointer<Document> doc,
                                          qsizetype pStartlineNumber)
 {
-    if (m_refLinkUrlPos.endLine() == m_refLinkTitlePos.startLine() && m_refLinkTitlePos.endLine() == -1) {
+    if (m_d->m_refLinkUrlPos.endLine() == m_d->m_refLinkTitlePos.startLine()
+        && m_d->m_refLinkTitlePos.endLine() == -1) {
         return -1;
     }
 
-    m_startLine = pStartlineNumber;
+    m_d->m_startLine = pStartlineNumber;
 
-    m_reference->setText(m_refLinkLabel);
-    m_reference->setTitle(m_refLinkTitle);
-    m_reference->setTextPos(m_refLinkTextPos);
-    m_reference->setMarkdownContent(m_refMdContent);
+    m_d->m_reference->setText(m_d->m_refLinkLabel);
+    m_d->m_reference->setTitle(m_d->m_refLinkTitle);
+    m_d->m_reference->setTextPos(m_d->m_refLinkTextPos);
+    m_d->m_reference->setMarkdownContent(m_d->m_refMdContent);
 
-    if (m_refLinkTitlePos.endLine() != -1) {
-        m_reference->setEndColumn(m_refLinkTitlePos.endColumn());
-        m_reference->setEndLine(m_refLinkTitlePos.endLine());
+    if (m_d->m_refLinkTitlePos.endLine() != -1) {
+        m_d->m_reference->setEndColumn(m_d->m_refLinkTitlePos.endColumn());
+        m_d->m_reference->setEndLine(m_d->m_refLinkTitlePos.endLine());
     } else {
-        m_startLine = m_refLinkUrlPos.endLine() + 1;
+        m_d->m_startLine = m_d->m_refLinkUrlPos.endLine() + 1;
     }
 
-    if (doc->labeledLinks().find(m_refLinkLabel) == doc->labeledLinks().cend()) {
-        doc->insertLabeledLink(m_refLinkLabel, m_reference);
+    if (doc->labeledLinks().find(m_d->m_refLinkLabel) == doc->labeledLinks().cend()) {
+        doc->insertLabeledLink(m_d->m_refLinkLabel, m_d->m_reference);
     }
 
-    const auto lastLine = m_reference->endLine();
+    const auto lastLine = m_d->m_reference->endLine();
 
     clearRefLink();
 
@@ -399,7 +442,7 @@ BlockState ParagraphParser::check(Line &currentLine,
     if (!isEmptyLine(currentLine)) {
         if (!checkWithoutProcessing) {
             ctx.appendLineInfo(currentLine.lineNumber(), currentLine.currentState());
-            m_startLine = currentLine.lineNumber();
+            m_d->m_startLine = currentLine.lineNumber();
 
             if (checkForReferenceLink(currentLine, doc, ctx, path, fileName) == RefLinkState::Wrong) {
                 ctx.setFirstLineNumber(currentLine.lineNumber());
@@ -425,14 +468,14 @@ BlockState ParagraphParser::continueCheck(Line &currentLine,
                                           const QString &fileName)
 {
     if (isEmptyLine(currentLine)) {
-        if (m_reference && m_refLinkStage >= RefLinkParserStage::S4) {
+        if (m_d->m_reference && m_d->m_refLinkStage >= RefLinkParserStage::S4) {
             const auto lastRefLine = insertRefLink(doc, currentLine.lineNumber() + 1);
 
             if (ctx.firstLineNumber() == -1 && lastRefLine < currentLine.lineNumber() - 1) {
-                ctx.setFirstLineNumber(m_startLine);
+                ctx.setFirstLineNumber(m_d->m_startLine);
             }
-        } else if (m_startLine < currentLine.lineNumber() && ctx.firstLineNumber() == -1) {
-            ctx.setFirstLineNumber(m_startLine);
+        } else if (m_d->m_startLine < currentLine.lineNumber() && ctx.firstLineNumber() == -1) {
+            ctx.setFirstLineNumber(m_d->m_startLine);
         }
 
         return BlockState::Stop;
@@ -442,8 +485,8 @@ BlockState ParagraphParser::continueCheck(Line &currentLine,
         if (block
             && block->mayBreakParagraph(currentLine, stream, doc, ctx)
             && !ctx.isLazyLine(currentLine.lineNumber())) {
-            if (currentLine.lineNumber() != m_startLine && ctx.firstLineNumber() == -1) {
-                ctx.setFirstLineNumber(m_startLine);
+            if (currentLine.lineNumber() != m_d->m_startLine && ctx.firstLineNumber() == -1) {
+                ctx.setFirstLineNumber(m_d->m_startLine);
             }
 
             return BlockState::Stop;
@@ -452,7 +495,7 @@ BlockState ParagraphParser::continueCheck(Line &currentLine,
 
             if (checkForReferenceLink(currentLine, doc, ctx, path, fileName) == RefLinkState::Wrong) {
                 if (ctx.firstLineNumber() == -1) {
-                    ctx.setFirstLineNumber(m_startLine);
+                    ctx.setFirstLineNumber(m_d->m_startLine);
                 }
 
                 currentLine.skip();
@@ -474,8 +517,8 @@ BlockState ParagraphParser::process(Line &currentLine,
                                     const QString &fileName,
                                     QStringList &linksToParse)
 {
-    if (!m_finished) {
-        if (ctx.startPos(currentLine.lineNumber()).m_pos == -1 && currentLine.lineNumber() >= ctx.firstLineNumber()) {
+    if (!m_d->m_finished) {
+        if (ctx.startPos(currentLine.lineNumber()).pos() == -1 && currentLine.lineNumber() >= ctx.firstLineNumber()) {
             if (ctx.firstLineNumber() != -1) {
                 const auto mst = stream.currentState();
 
@@ -485,14 +528,14 @@ BlockState ParagraphParser::process(Line &currentLine,
                 const auto st = ctx.startPos(line.lineNumber());
                 line.restoreState(&st);
 
-                m_paragraph = QSharedPointer<Paragraph>::create();
-                m_paragraph->setStartColumn(line.position());
-                m_paragraph->setStartLine(line.lineNumber());
+                m_d->m_paragraph = QSharedPointer<Paragraph>::create();
+                m_d->m_paragraph->setStartColumn(line.position());
+                m_d->m_paragraph->setStartLine(line.lineNumber());
 
                 if (ctx.parent() && ctx.parent()->block() && ctx.parent()->item()) {
-                    static_cast<Block *>(ctx.parent()->item())->appendItem(m_paragraph);
+                    static_cast<Block *>(ctx.parent()->item())->appendItem(m_d->m_paragraph);
                 } else {
-                    parent->appendItem(m_paragraph);
+                    parent->appendItem(m_d->m_paragraph);
                 }
 
                 ParagraphStream::HashedLines lines;
@@ -500,8 +543,8 @@ BlockState ParagraphParser::process(Line &currentLine,
                 auto endLineNumber = startLineNumber;
 
                 while (line.lineNumber() < currentLine.lineNumber()) {
-                    m_paragraph->setEndColumn(line.length() - 1);
-                    m_paragraph->setEndLine(line.lineNumber());
+                    m_d->m_paragraph->setEndColumn(line.length() - 1);
+                    m_d->m_paragraph->setEndLine(line.lineNumber());
                     lines.insert(line.lineNumber(), line);
                     endLineNumber = line.lineNumber();
                     line = stream.readLine();
@@ -562,10 +605,10 @@ BlockState ParagraphParser::process(Line &currentLine,
                 parser()->popStateOfInliners();
 
                 EmphasisParser::processEmphasises(inlineContext);
-                makeTextObjects(inlineContext, pStream, m_paragraph);
+                makeTextObjects(inlineContext, pStream, m_d->m_paragraph);
             }
 
-            m_finished = true;
+            m_d->m_finished = true;
 
             return BlockState::Stop;
         } else {
@@ -585,8 +628,8 @@ void ParagraphParser::reset(Context &)
 
 void ParagraphParser::resetOnAllContexts()
 {
-    m_paragraph.reset();
-    m_finished = false;
+    m_d->m_paragraph.reset();
+    m_d->m_finished = false;
     clearRefLink();
 }
 
@@ -615,7 +658,7 @@ void ParagraphParser::finish(Line &currentLine,
                              const QString &fileName,
                              QStringList &linksToParse)
 {
-    if (m_reference && m_refLinkStage >= RefLinkParserStage::S4) {
+    if (m_d->m_reference && m_d->m_refLinkStage >= RefLinkParserStage::S4) {
         insertRefLink(doc, -1);
     }
 

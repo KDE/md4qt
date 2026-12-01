@@ -14,7 +14,14 @@
 namespace MD
 {
 
-HardLineBreakParser::HardLineBreakParser() = default;
+class HardLineBreakParserPrivate
+{
+};
+
+HardLineBreakParser::HardLineBreakParser()
+    : m_d(new HardLineBreakParserPrivate)
+{
+}
 
 HardLineBreakParser::~HardLineBreakParser() = default;
 

@@ -16,35 +16,212 @@ namespace details
 // HtmlVisitor
 //
 
-HtmlVisitor::HtmlVisitor() = default;
+struct HtmlVisitor::FootnoteRefStuffPrivate {
+    FootnoteRefStuffPrivate() = default;
+
+    FootnoteRefStuffPrivate(QString id,
+                            qsizetype count,
+                            qsizetype current)
+        : m_id(id)
+        , m_count(count)
+        , m_current(current)
+    {
+    }
+
+    /*
+     * ID of footnote.
+     *
+     * This ID places to {FOOTNOTE_ID}.
+     */
+    QString m_id;
+    /*
+     * Count of references with this ID.
+     *
+     * Used to generate back links from footnote to footnote reference.
+     */
+    qsizetype m_count = 0;
+    /*
+     * Number of footnote reference with this ID.
+     *
+     * This number places to {NUMBER_OF_REFERENCE_WITH_THIS_FOOTNOTE_ID}.
+     */
+    qsizetype m_current = 0;
+};
+
+HtmlVisitor::FootnoteRefStuff::FootnoteRefStuff()
+    : m_d(std::make_unique<FootnoteRefStuffPrivate>())
+{
+}
+
+HtmlVisitor::FootnoteRefStuff::FootnoteRefStuff(QString id,
+                                                qsizetype count,
+                                                qsizetype current)
+    : m_d(std::make_unique<FootnoteRefStuffPrivate>(id,
+                                                    count,
+                                                    current))
+{
+}
+
+HtmlVisitor::FootnoteRefStuff::~FootnoteRefStuff() = default;
+
+HtmlVisitor::FootnoteRefStuff::FootnoteRefStuff(const FootnoteRefStuff &other)
+    : m_d(std::make_unique<FootnoteRefStuffPrivate>(*other.m_d))
+{
+}
+
+HtmlVisitor::FootnoteRefStuff &HtmlVisitor::FootnoteRefStuff::operator=(const FootnoteRefStuff &other)
+{
+    if (this != &other) {
+        if (m_d) {
+            *m_d = *other.m_d;
+        } else {
+            m_d = std::make_unique<FootnoteRefStuffPrivate>(*other.m_d);
+        }
+    }
+
+    return *this;
+}
+
+HtmlVisitor::FootnoteRefStuff::FootnoteRefStuff(FootnoteRefStuff &&other) noexcept
+    : m_d(std::move(other.m_d))
+{
+}
+
+HtmlVisitor::FootnoteRefStuff &HtmlVisitor::FootnoteRefStuff::operator=(FootnoteRefStuff &&other) noexcept
+{
+    if (this != &other) {
+        m_d = std::move(other.m_d);
+    }
+
+    return *this;
+}
+
+QString &HtmlVisitor::FootnoteRefStuff::id()
+{
+    return m_d->m_id;
+}
+
+const QString &HtmlVisitor::FootnoteRefStuff::id() const
+{
+    return m_d->m_id;
+}
+
+qsizetype &HtmlVisitor::FootnoteRefStuff::count()
+{
+    return m_d->m_count;
+}
+
+qsizetype HtmlVisitor::FootnoteRefStuff::count() const
+{
+    return m_d->m_count;
+}
+
+qsizetype &HtmlVisitor::FootnoteRefStuff::current()
+{
+    return m_d->m_current;
+}
+
+qsizetype HtmlVisitor::FootnoteRefStuff::current() const
+{
+    return m_d->m_current;
+}
+
+class HtmlVisitorPrivate
+{
+public:
+    /*
+     * HTML content.
+     */
+    QString m_html;
+    /*
+     * Just collect footnote references?
+     */
+    bool m_justCollectFootnoteRefs = false;
+    /*
+     * Just process footnote references and don't increment count number.
+     */
+    bool m_dontIncrementFootnoteCount = false;
+    /*
+     * Is this HTML wrapped in artcile tag?
+     */
+    bool m_isWrappedInArticle = true;
+    /*
+     * Vector of processed footnotes references.
+     */
+    QVector<HtmlVisitor::FootnoteRefStuff> m_fns;
+    /*
+     * Map of IDs to set to corresponding items.
+     */
+    const IdsMap *m_idsMap = nullptr;
+};
+
+HtmlVisitor::HtmlVisitor()
+    : m_d(new HtmlVisitorPrivate)
+{
+}
 
 HtmlVisitor::~HtmlVisitor() = default;
+
+QString &HtmlVisitor::html()
+{
+    return m_d->m_html;
+}
+
+bool &HtmlVisitor::justCollectFootnoteRefs()
+{
+    return m_d->m_justCollectFootnoteRefs;
+}
+
+bool &HtmlVisitor::dontIncrementFootnoteCount()
+{
+    return m_d->m_dontIncrementFootnoteCount;
+}
+
+bool &HtmlVisitor::isWrappedInArticle()
+{
+    return m_d->m_isWrappedInArticle;
+}
+
+QVector<HtmlVisitor::FootnoteRefStuff> &HtmlVisitor::fns()
+{
+    return m_d->m_fns;
+}
+
+const QVector<HtmlVisitor::FootnoteRefStuff> &HtmlVisitor::fns() const
+{
+    return m_d->m_fns;
+}
+
+const IdsMap *HtmlVisitor::idsMap() const
+{
+    return m_d->m_idsMap;
+}
 
 QString HtmlVisitor::toHtml(QSharedPointer<Document> doc,
                             const QString &footnoteBackLinkContent,
                             bool wrappedInArticle,
                             const IdsMap *idsMap)
 {
-    m_isWrappedInArticle = wrappedInArticle;
-    m_idsMap = idsMap;
+    isWrappedInArticle() = wrappedInArticle;
+    m_d->m_idsMap = idsMap;
 
-    m_html.clear();
-    m_fns.clear();
+    html().clear();
+    fns().clear();
 
     this->process(doc);
 
     onFootnotes(footnoteBackLinkContent);
 
-    return m_html;
+    return html();
 }
 
 QString HtmlVisitor::getId(Item *item) const
 {
     if (item->type() != ItemType::Heading) {
-        if (m_idsMap) {
-            const auto it = m_idsMap->find(item);
+        if (idsMap()) {
+            const auto it = idsMap()->find(item);
 
-            if (it != m_idsMap->cend()) {
+            if (it != idsMap()->cend()) {
                 return *it;
             }
         }
@@ -60,9 +237,9 @@ void HtmlVisitor::printId(Item *item)
     const auto id = getId(item);
 
     if (!id.isEmpty()) {
-        m_html.push_back(QStringLiteral(" id=\""));
-        m_html.push_back(id);
-        m_html.push_back(QStringLiteral("\""));
+        html().push_back(QStringLiteral(" id=\""));
+        html().push_back(id);
+        html().push_back(QStringLiteral("\""));
     }
 }
 
@@ -71,15 +248,15 @@ void HtmlVisitor::openStyle(const typename ItemWithOpts::Styles &styles)
     for (const auto &s : styles) {
         switch (s.style()) {
         case TextOption::BoldText:
-            m_html.push_back(QStringLiteral("<strong>"));
+            html().push_back(QStringLiteral("<strong>"));
             break;
 
         case TextOption::ItalicText:
-            m_html.push_back(QStringLiteral("<em>"));
+            html().push_back(QStringLiteral("<em>"));
             break;
 
         case TextOption::StrikethroughText:
-            m_html.push_back(QStringLiteral("<del>"));
+            html().push_back(QStringLiteral("<del>"));
             break;
 
         // LCOV_EXCL_START
@@ -95,15 +272,15 @@ void HtmlVisitor::closeStyle(const typename ItemWithOpts::Styles &styles)
     for (const auto &s : styles) {
         switch (s.style()) {
         case TextOption::BoldText:
-            m_html.push_back(QStringLiteral("</strong>"));
+            html().push_back(QStringLiteral("</strong>"));
             break;
 
         case TextOption::ItalicText:
-            m_html.push_back(QStringLiteral("</em>"));
+            html().push_back(QStringLiteral("</em>"));
             break;
 
         case TextOption::StrikethroughText:
-            m_html.push_back(QStringLiteral("</del>"));
+            html().push_back(QStringLiteral("</del>"));
             break;
 
         // LCOV_EXCL_START
@@ -116,17 +293,17 @@ void HtmlVisitor::closeStyle(const typename ItemWithOpts::Styles &styles)
 
 void HtmlVisitor::onAddLineEnding()
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 }
 
 void HtmlVisitor::onText(Text *t)
 {
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(t->openStyles());
 
-        m_html.push_back(prepareTextForHtml(t->text()));
+        html().push_back(prepareTextForHtml(t->text()));
 
         closeStyle(t->closeStyles());
     }
@@ -134,12 +311,12 @@ void HtmlVisitor::onText(Text *t)
 
 void HtmlVisitor::onMath(Math *m)
 {
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(m->openStyles());
 
-        m_html.push_back(m->isInline() ? QStringLiteral("$") : QStringLiteral("$$"));
-        m_html.push_back(prepareTextForHtml(m->expr()));
-        m_html.push_back(m->isInline() ? QStringLiteral("$") : QStringLiteral("$$"));
+        html().push_back(m->isInline() ? QStringLiteral("$") : QStringLiteral("$$"));
+        html().push_back(prepareTextForHtml(m->expr()));
+        html().push_back(m->isInline() ? QStringLiteral("$") : QStringLiteral("$$"));
 
         closeStyle(m->closeStyles());
     }
@@ -147,8 +324,8 @@ void HtmlVisitor::onMath(Math *m)
 
 void HtmlVisitor::onLineBreak(LineBreak *)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("<br />"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("<br />"));
     }
 }
 
@@ -156,23 +333,23 @@ void HtmlVisitor::onParagraph(Paragraph *p,
                               bool wrap,
                               bool skipOpeningWrap)
 {
-    if (wrap && !m_justCollectFootnoteRefs && !skipOpeningWrap) {
-        m_html.push_back(QStringLiteral("<p dir=\"auto\""));
+    if (wrap && !justCollectFootnoteRefs() && !skipOpeningWrap) {
+        html().push_back(QStringLiteral("<p dir=\"auto\""));
         printId(p);
-        m_html.push_back(QStringLiteral(">"));
+        html().push_back(QStringLiteral(">"));
     }
 
     Visitor::onParagraph(p, wrap);
 
-    if (wrap && !m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("</p>"));
+    if (wrap && !justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("</p>"));
     }
 }
 
 void HtmlVisitor::onHeading(Heading *h)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 
     switch (h->level()) {
@@ -191,44 +368,44 @@ void HtmlVisitor::onHeading(Heading *h)
         // LCOV_EXCL_STOP
     }
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 }
 
 void HtmlVisitor::onCode(Code *c)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
-        m_html.push_back(QStringLiteral("<pre"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
+        html().push_back(QStringLiteral("<pre"));
         printId(c);
-        m_html.push_back(QStringLiteral("><code"));
+        html().push_back(QStringLiteral("><code"));
 
         if (!c->syntax().isEmpty()) {
-            m_html.push_back(QStringLiteral(" class=\"language-"));
-            m_html.push_back(c->syntax());
-            m_html.push_back(QStringLiteral("\""));
+            html().push_back(QStringLiteral(" class=\"language-"));
+            html().push_back(c->syntax());
+            html().push_back(QStringLiteral("\""));
         }
 
-        m_html.push_back(QStringLiteral(">"));
-        m_html.push_back(prepareTextForHtml(c->text()));
-        m_html.push_back(QStringLiteral("</code></pre>"));
-        m_html.push_back(QStringLiteral("\n"));
+        html().push_back(QStringLiteral(">"));
+        html().push_back(prepareTextForHtml(c->text()));
+        html().push_back(QStringLiteral("</code></pre>"));
+        html().push_back(QStringLiteral("\n"));
     }
 }
 
 void HtmlVisitor::onInlineCode(Code *c)
 {
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(c->openStyles());
 
-        m_html.push_back(QStringLiteral("<code"));
+        html().push_back(QStringLiteral("<code"));
         printId(c);
-        m_html.push_back(QStringLiteral(">"));
+        html().push_back(QStringLiteral(">"));
 
-        m_html.push_back(prepareTextForHtml(c->text()));
+        html().push_back(prepareTextForHtml(c->text()));
 
-        m_html.push_back(QStringLiteral("</code>"));
+        html().push_back(QStringLiteral("</code>"));
 
         closeStyle(c->closeStyles());
     }
@@ -236,23 +413,23 @@ void HtmlVisitor::onInlineCode(Code *c)
 
 void HtmlVisitor::onBlockquote(Blockquote *b)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n<blockquote"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n<blockquote"));
         printId(b);
-        m_html.push_back(QStringLiteral(">"));
+        html().push_back(QStringLiteral(">"));
     }
 
     Visitor::onBlockquote(b);
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("</blockquote>\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("</blockquote>\n"));
     }
 }
 
 void HtmlVisitor::onList(List *l)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 
     typename ListItem::ListType type = ListItem::Ordered;
@@ -265,20 +442,20 @@ void HtmlVisitor::onList(List *l)
             if (first) {
                 type = item->listType();
 
-                if (!m_justCollectFootnoteRefs) {
+                if (!justCollectFootnoteRefs()) {
                     if (type == ListItem::Ordered) {
-                        m_html.push_back(QStringLiteral("<ol"));
+                        html().push_back(QStringLiteral("<ol"));
                     } else {
-                        m_html.push_back(QStringLiteral("<ul"));
+                        html().push_back(QStringLiteral("<ul"));
                     }
 
                     printId(l);
 
                     if (item->isTaskList()) {
-                        m_html.push_back(QStringLiteral(" class=\"contains-task-list\""));
+                        html().push_back(QStringLiteral(" class=\"contains-task-list\""));
                     }
 
-                    m_html.push_back(QStringLiteral(" dir=\"auto\">\n"));
+                    html().push_back(QStringLiteral(" dir=\"auto\">\n"));
                 }
             }
 
@@ -289,11 +466,11 @@ void HtmlVisitor::onList(List *l)
     }
 
     if (!first) {
-        if (!m_justCollectFootnoteRefs) {
+        if (!justCollectFootnoteRefs()) {
             if (type == ListItem::Ordered) {
-                m_html.push_back(QStringLiteral("</ol>\n"));
+                html().push_back(QStringLiteral("</ol>\n"));
             } else {
-                m_html.push_back(QStringLiteral("</ul>\n"));
+                html().push_back(QStringLiteral("</ul>\n"));
             }
         }
     }
@@ -301,15 +478,15 @@ void HtmlVisitor::onList(List *l)
 
 void HtmlVisitor::onTable(Table *t)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 
     if (!t->isEmpty()) {
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QStringLiteral("<table"));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(QStringLiteral("<table"));
             printId(t);
-            m_html.push_back(QStringLiteral("><thead><tr>\n"));
+            html().push_back(QStringLiteral("><thead><tr>\n"));
         }
 
         int columns = 0;
@@ -317,43 +494,43 @@ void HtmlVisitor::onTable(Table *t)
         for (auto th = (*t->rows().cbegin())->cells().cbegin(), last = (*t->rows().cbegin())->cells().cend();
              th != last;
              ++th) {
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QStringLiteral("<th"));
-                m_html.push_back(tableAlignmentToHtml(t->columnAlignment(columns)));
-                m_html.push_back(QStringLiteral(" dir=\"auto\">\n"));
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QStringLiteral("<th"));
+                html().push_back(tableAlignmentToHtml(t->columnAlignment(columns)));
+                html().push_back(QStringLiteral(" dir=\"auto\">\n"));
             }
 
             this->onTableCell(th->get());
 
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QStringLiteral("\n</th>\n"));
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QStringLiteral("\n</th>\n"));
             }
 
             ++columns;
         }
 
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QStringLiteral("</tr></thead><tbody>\n"));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(QStringLiteral("</tr></thead><tbody>\n"));
         }
 
         for (auto r = std::next(t->rows().cbegin()), rlast = t->rows().cend(); r != rlast; ++r) {
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QStringLiteral("<tr>\n"));
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QStringLiteral("<tr>\n"));
             }
 
             int i = 0;
 
             for (auto c = (*r)->cells().cbegin(), clast = (*r)->cells().cend(); c != clast; ++c) {
-                if (!m_justCollectFootnoteRefs) {
-                    m_html.push_back(QStringLiteral("\n<td"));
-                    m_html.push_back(tableAlignmentToHtml(t->columnAlignment(i)));
-                    m_html.push_back(QStringLiteral(" dir=\"auto\">\n"));
+                if (!justCollectFootnoteRefs()) {
+                    html().push_back(QStringLiteral("\n<td"));
+                    html().push_back(tableAlignmentToHtml(t->columnAlignment(i)));
+                    html().push_back(QStringLiteral(" dir=\"auto\">\n"));
                 }
 
                 this->onTableCell(c->get());
 
-                if (!m_justCollectFootnoteRefs) {
-                    m_html.push_back(QStringLiteral("\n</td>\n"));
+                if (!justCollectFootnoteRefs()) {
+                    html().push_back(QStringLiteral("\n</td>\n"));
                 }
 
                 ++i;
@@ -363,40 +540,40 @@ void HtmlVisitor::onTable(Table *t)
                 }
             }
 
-            if (!m_justCollectFootnoteRefs) {
+            if (!justCollectFootnoteRefs()) {
                 for (; i < columns; ++i) {
-                    m_html.push_back(QStringLiteral("<td dir=\"auto\"></td>"));
+                    html().push_back(QStringLiteral("<td dir=\"auto\"></td>"));
                 }
 
-                m_html.push_back(QStringLiteral("\n</tr>\n"));
+                html().push_back(QStringLiteral("\n</tr>\n"));
             }
         }
 
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QStringLiteral("</tbody></table>"));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(QStringLiteral("</tbody></table>"));
         }
     }
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("\n"));
     }
 }
 
 void HtmlVisitor::onAnchor(Anchor *a)
 {
-    if (!m_justCollectFootnoteRefs && m_isWrappedInArticle) {
-        m_html.push_back(QStringLiteral("\n<div id=\""));
-        m_html.push_back(a->label());
-        m_html.push_back(QStringLiteral("\"></div>\n"));
+    if (!justCollectFootnoteRefs() && isWrappedInArticle()) {
+        html().push_back(QStringLiteral("\n<div id=\""));
+        html().push_back(a->label());
+        html().push_back(QStringLiteral("\"></div>\n"));
     }
 }
 
 void HtmlVisitor::onRawHtml(RawHtml *h)
 {
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(h->openStyles());
 
-        m_html.push_back(h->text());
+        html().push_back(h->text());
 
         closeStyle(h->closeStyles());
     }
@@ -404,8 +581,8 @@ void HtmlVisitor::onRawHtml(RawHtml *h)
 
 void HtmlVisitor::onHorizontalLine(HorizontalLine *)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("<hr />"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("<hr />"));
     }
 }
 
@@ -413,19 +590,19 @@ void HtmlVisitor::onLink(Link *l)
 {
     QString url = l->url();
 
-    const auto lit = this->m_doc->labeledLinks().find(url);
+    const auto lit = this->doc()->labeledLinks().find(url);
 
-    if (lit != this->m_doc->labeledLinks().cend()) {
+    if (lit != this->doc()->labeledLinks().cend()) {
         url = (*lit)->url();
     }
 
-    if (std::find(this->m_anchors.cbegin(), this->m_anchors.cend(), url) != this->m_anchors.cend()) {
+    if (std::find(this->anchors().cbegin(), this->anchors().cend(), url) != this->anchors().cend()) {
         url = QStringLiteral("#") + url;
     } else if (url.startsWith(QStringLiteral("#"))) {
-        const auto it = this->m_doc->labeledHeadings().find(url);
+        const auto it = this->doc()->labeledHeadings().find(url);
 
-        if (it == this->m_doc->labeledHeadings().cend()) {
-            auto path = static_cast<Anchor *>(this->m_doc->items().at(0).get())->label();
+        if (it == this->doc()->labeledHeadings().cend()) {
+            auto path = static_cast<Anchor *>(this->doc()->items().at(0).get())->label();
             const auto sp = path.lastIndexOf(QStringLiteral("/"));
             path.remove(sp, path.length() - sp);
             const auto p = url.indexOf(path) - 1;
@@ -435,34 +612,34 @@ void HtmlVisitor::onLink(Link *l)
         }
     }
 
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(l->openStyles());
 
-        m_html.push_back(QStringLiteral("<a href=\""));
-        m_html.push_back(url);
-        m_html.push_back(QStringLiteral("\""));
+        html().push_back(QStringLiteral("<a href=\""));
+        html().push_back(url);
+        html().push_back(QStringLiteral("\""));
         printId(l);
-        m_html.push_back(QStringLiteral(">"));
+        html().push_back(QStringLiteral(">"));
     }
 
     if (l->p() && !l->p()->isEmpty()) {
         onParagraph(l->p().get(), false);
     } else if (!l->img()->isEmpty()) {
-        if (!m_justCollectFootnoteRefs) {
+        if (!justCollectFootnoteRefs()) {
             onImage(l->img().get());
         }
     } else if (!l->text().isEmpty()) {
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(prepareTextForHtml(l->text()));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(prepareTextForHtml(l->text()));
         }
     } else {
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(prepareTextForHtml(l->url()));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(prepareTextForHtml(l->url()));
         }
     }
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("</a>"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("</a>"));
 
         closeStyle(l->closeStyles());
     }
@@ -470,16 +647,16 @@ void HtmlVisitor::onLink(Link *l)
 
 void HtmlVisitor::onImage(Image *i)
 {
-    if (!m_justCollectFootnoteRefs) {
+    if (!justCollectFootnoteRefs()) {
         openStyle(i->openStyles());
 
-        m_html.push_back(QStringLiteral("<img src=\""));
-        m_html.push_back(i->url());
-        m_html.push_back(QStringLiteral("\" alt=\""));
-        m_html.push_back(prepareTextForHtml(i->text()));
-        m_html.push_back(QStringLiteral("\" style=\"max-width:100%;\""));
+        html().push_back(QStringLiteral("<img src=\""));
+        html().push_back(i->url());
+        html().push_back(QStringLiteral("\" alt=\""));
+        html().push_back(prepareTextForHtml(i->text()));
+        html().push_back(QStringLiteral("\" style=\"max-width:100%;\""));
         printId(i);
-        m_html.push_back(QStringLiteral(" />"));
+        html().push_back(QStringLiteral(" />"));
 
         closeStyle(i->closeStyles());
     }
@@ -487,54 +664,54 @@ void HtmlVisitor::onImage(Image *i)
 
 void HtmlVisitor::onFootnoteRef(FootnoteRef *ref)
 {
-    const auto fit = this->m_doc->footnotesMap().find(ref->id());
+    const auto fit = this->doc()->footnotesMap().find(ref->id());
 
-    if (fit != this->m_doc->footnotesMap().cend()) {
-        const auto r = std::find_if(m_fns.begin(), m_fns.end(), [&ref](const auto &stuff) {
-            return ref->id() == stuff.m_id;
+    if (fit != this->doc()->footnotesMap().cend()) {
+        const auto r = std::find_if(fns().begin(), fns().end(), [&ref](const auto &stuff) {
+            return ref->id() == stuff.id();
         });
 
-        if (!m_justCollectFootnoteRefs) {
+        if (!justCollectFootnoteRefs()) {
             openStyle(ref->openStyles());
 
-            m_html.push_back(QStringLiteral("<sup>"));
-            m_html.push_back(QStringLiteral("<a href=\"#"));
-            m_html.push_back(ref->id());
-            m_html.push_back(QStringLiteral("\" id=\"ref-"));
-            m_html.push_back(ref->id());
-            m_html.push_back(QStringLiteral("-"));
+            html().push_back(QStringLiteral("<sup>"));
+            html().push_back(QStringLiteral("<a href=\"#"));
+            html().push_back(ref->id());
+            html().push_back(QStringLiteral("\" id=\"ref-"));
+            html().push_back(ref->id());
+            html().push_back(QStringLiteral("-"));
         }
 
-        if (r == m_fns.end()) {
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QStringLiteral("1"));
+        if (r == fns().end()) {
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QStringLiteral("1"));
             }
         } else {
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QString::number(++(r->m_current)));
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QString::number(++(r->current())));
             }
 
-            if (!m_dontIncrementFootnoteCount) {
-                ++(r->m_count);
+            if (!dontIncrementFootnoteCount()) {
+                ++(r->count());
             }
         }
 
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QStringLiteral("\">"));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(QStringLiteral("\">"));
         }
 
-        if (r == m_fns.end()) {
-            if (!m_justCollectFootnoteRefs) {
-                m_html.push_back(QString::number(m_fns.size() + 1));
+        if (r == fns().end()) {
+            if (!justCollectFootnoteRefs()) {
+                html().push_back(QString::number(fns().size() + 1));
             }
 
-            m_fns.push_back({ref->id(), 1, 1});
-        } else if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QString::number(std::distance(m_fns.begin(), r) + 1));
+            fns().push_back({ref->id(), 1, 1});
+        } else if (!justCollectFootnoteRefs()) {
+            html().push_back(QString::number(std::distance(fns().begin(), r) + 1));
         }
 
-        if (!m_justCollectFootnoteRefs) {
-            m_html.push_back(QStringLiteral("</a></sup>"));
+        if (!justCollectFootnoteRefs()) {
+            html().push_back(QStringLiteral("</a></sup>"));
 
             closeStyle(ref->closeStyles());
         }
@@ -548,106 +725,106 @@ void HtmlVisitor::onListItem(ListItem *i,
                              bool skipOpeningWrap,
                              ListLooseness looseness)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("<li"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("<li"));
         printId(i);
 
         if (i->isTaskList()) {
             skipOpeningWrap = Visitor::wrapFirstParagraphInListItem(i, looseness);
 
-            m_html.push_back(QStringLiteral(" class=\"task-list-item\">"));
+            html().push_back(QStringLiteral(" class=\"task-list-item\">"));
 
             if (skipOpeningWrap && !i->isEmpty() && i->items().at(0)->type() == MD::ItemType::Paragraph) {
-                m_html.push_back(QStringLiteral("<p dir=\"auto\">"));
+                html().push_back(QStringLiteral("<p dir=\"auto\">"));
             }
 
-            m_html.push_back(
+            html().push_back(
                 QStringLiteral("<input "
                                "type=\"checkbox\" id=\"\" disabled=\"\" class=\"task-list-item-checkbox\""));
 
             if (i->isChecked()) {
-                m_html.push_back(QStringLiteral(" checked=\"\""));
+                html().push_back(QStringLiteral(" checked=\"\""));
             }
         }
 
         if (i->listType() == ListItem::Ordered && first) {
-            m_html.push_back(QStringLiteral(" value=\""));
-            m_html.push_back(QString::number(i->startNumber()));
-            m_html.push_back(QStringLiteral("\""));
+            html().push_back(QStringLiteral(" value=\""));
+            html().push_back(QString::number(i->startNumber()));
+            html().push_back(QStringLiteral("\""));
         }
 
-        m_html.push_back(QStringLiteral(">\n"));
+        html().push_back(QStringLiteral(">\n"));
     }
 
     Visitor::onListItem(i, first, skipOpeningWrap, looseness);
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("</li>\n"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("</li>\n"));
     }
 }
 
 void HtmlVisitor::onHeading(Heading *h,
                             const QString &ht)
 {
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("<"));
-        m_html.push_back(ht);
-        m_html.push_back(headingIdToHtml(h));
-        m_html.push_back(QStringLiteral(" dir=\"auto\">"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("<"));
+        html().push_back(ht);
+        html().push_back(headingIdToHtml(h));
+        html().push_back(QStringLiteral(" dir=\"auto\">"));
     }
 
     if (h->text().get()) {
         onParagraph(h->text().get(), false);
     }
 
-    if (!m_justCollectFootnoteRefs) {
-        m_html.push_back(QStringLiteral("</"));
-        m_html.push_back(ht);
-        m_html.push_back(QStringLiteral(">"));
+    if (!justCollectFootnoteRefs()) {
+        html().push_back(QStringLiteral("</"));
+        html().push_back(ht);
+        html().push_back(QStringLiteral(">"));
     }
 }
 
 void HtmlVisitor::onFootnotes(const QString &footnoteBackLinkContent)
 {
-    if (!m_fns.empty()) {
-        m_html.push_back(QStringLiteral("<section class=\"footnotes\"><ol dir=\"auto\">"));
+    if (!fns().empty()) {
+        html().push_back(QStringLiteral("<section class=\"footnotes\"><ol dir=\"auto\">"));
     }
 
     int i = 1;
 
     // This copy is needed. First time we want to iterate on non-modified container.
-    const auto tmpFns = m_fns;
-    m_justCollectFootnoteRefs = true;
+    const auto tmpFns = fns();
+    justCollectFootnoteRefs() = true;
 
     for (const auto &id : tmpFns) {
-        const auto fit = this->m_doc->footnotesMap().find(id.m_id);
+        const auto fit = this->doc()->footnotesMap().find(id.id());
 
-        if (fit != this->m_doc->footnotesMap().cend()) {
-            this->onFootnote(fit->m_footnote.get());
+        if (fit != this->doc()->footnotesMap().cend()) {
+            this->onFootnote(fit->footnote().get());
         }
     }
 
-    m_justCollectFootnoteRefs = false;
-    m_dontIncrementFootnoteCount = true;
+    justCollectFootnoteRefs() = false;
+    dontIncrementFootnoteCount() = true;
 
-    for (const auto &id : std::as_const(m_fns)) {
-        m_html.push_back(QStringLiteral("<li id=\""));
-        m_html.push_back(id.m_id);
-        m_html.push_back(QStringLiteral("\">"));
+    for (const auto &id : std::as_const(fns())) {
+        html().push_back(QStringLiteral("<li id=\""));
+        html().push_back(id.id());
+        html().push_back(QStringLiteral("\">"));
         ++i;
 
-        const auto fit = this->m_doc->footnotesMap().find(id.m_id);
+        const auto fit = this->doc()->footnotesMap().find(id.id());
 
-        if (fit != this->m_doc->footnotesMap().cend()) {
-            this->onFootnote(fit->m_footnote.get());
+        if (fit != this->doc()->footnotesMap().cend()) {
+            this->onFootnote(fit->footnote().get());
 
             if (!footnoteBackLinkContent.isEmpty()) {
                 QString backRef;
-                qsizetype backRefPos = m_html.endsWith(QStringLiteral("</p>")) ? 4 : 0;
+                qsizetype backRefPos = html().endsWith(QStringLiteral("</p>")) ? 4 : 0;
 
-                for (qsizetype i = 1; i <= id.m_count; ++i) {
+                for (qsizetype i = 1; i <= id.count(); ++i) {
                     backRef.push_back(QStringLiteral("<a href=\"#ref-"));
-                    backRef.push_back(id.m_id);
+                    backRef.push_back(id.id());
                     backRef.push_back(QStringLiteral("-"));
                     backRef.push_back(QString::number(i));
                     backRef.push_back(QStringLiteral("\">"));
@@ -655,15 +832,15 @@ void HtmlVisitor::onFootnotes(const QString &footnoteBackLinkContent)
                     backRef.push_back(QStringLiteral("</a>"));
                 }
 
-                m_html.insert(m_html.length() - backRefPos, backRef);
+                html().insert(html().length() - backRefPos, backRef);
             }
 
-            m_html.push_back(QStringLiteral("</li>"));
+            html().push_back(QStringLiteral("</li>"));
         }
     }
 
-    if (!m_fns.empty()) {
-        m_html.push_back(QStringLiteral("</ol></section>\n"));
+    if (!fns().empty()) {
+        html().push_back(QStringLiteral("</ol></section>\n"));
     }
 }
 

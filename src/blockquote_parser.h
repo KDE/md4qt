@@ -8,14 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
-#include "constants.h"
-#include "utils.h"
+#include "md4qt_export.h"
 
 // Qt include.
-#include <QHash>
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class BlockquoteParserPrivate;
 
 /*!
  * \class MD::BlockquoteParser
@@ -26,7 +27,7 @@ namespace MD
  *
  * Blockquote parser.
  */
-class BlockquoteParser : public BlockParser
+class MD4QT_EXPORT BlockquoteParser : public BlockParser
 {
 public:
     explicit BlockquoteParser(Parser *parser);
@@ -151,29 +152,16 @@ private:
     void processGreaterSign(Line &currentLine,
                             Context &ctx);
 
-    inline bool isBlockquote(Line &currentLine,
-                             const Context &ctx) const
-    {
-        const auto st = currentLine.currentState();
-        skipSpaces(currentLine);
+    bool isBlockquote(Line &currentLine,
+                      const Context &ctx) const;
 
-        const auto res = (ctx.isInIndent(currentLine.column()) && currentLine.currentChar() == s_greaterSignChar);
-
-        if (!res) {
-            currentLine.restoreState(&st);
-        }
-
-        return res;
-    }
-
-    inline bool isBlockquoteOrLazyLine(Line &currentLine,
-                                       const Context &ctx) const
-    {
-        return (isBlockquote(currentLine, ctx) || ctx.isLazyLine(currentLine.lineNumber()));
-    }
+    bool isBlockquoteOrLazyLine(Line &currentLine,
+                                const Context &ctx) const;
 
 private:
-    QHash<const Context *, QSharedPointer<Blockquote>> m_quotes;
+    Q_DISABLE_COPY(BlockquoteParser)
+
+    QScopedPointer<BlockquoteParserPrivate> m_d;
 }; // class BlockquoteParser
 
 } /* namespace MD */

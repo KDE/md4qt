@@ -8,13 +8,15 @@
 #ifndef MD4QT_ENTITIES_MAP_H_INCLUDED
 #define MD4QT_ENTITIES_MAP_H_INCLUDED
 
+#include "md4qt_export.h"
+
 #include <QHash>
 #include <QString>
 
 namespace MD
 {
 
-extern const QHash<QString, QString> s_entityMap;
+extern MD4QT_EXPORT const QHash<QString, QString> s_entityMap;
 
 } /* namespace MD */
 

@@ -6,11 +6,17 @@
 #ifndef MD4QT_MD_REVERSE_SOLIDUS_H_INCLUDED
 #define MD4QT_MD_REVERSE_SOLIDUS_H_INCLUDED
 
+// md4qt include.
+#include "md4qt_export.h"
+
 // Qt include.
 #include <QChar>
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class ReverseSolidusHandlerPrivate;
 
 /*!
  * \class MD::ReverseSolidusHandler
@@ -21,9 +27,12 @@ namespace MD
  *
  * Simplifier for algorithms that handles reverse solidus characters.
  */
-class ReverseSolidusHandler
+class MD4QT_EXPORT ReverseSolidusHandler
 {
 public:
+    ReverseSolidusHandler();
+    ~ReverseSolidusHandler();
+
     /*!
      * Process current character.
      *
@@ -83,8 +92,9 @@ public:
     void clear();
 
 private:
-    bool m_now = false;
-    bool m_reverseSolidus = false;
+    Q_DISABLE_COPY(ReverseSolidusHandler)
+
+    QScopedPointer<ReverseSolidusHandlerPrivate> m_d;
 }; // struct ReverseSolidusHandler
 
 } /* namespace MD */

@@ -1235,7 +1235,7 @@ TEST_CASE("369")
     REQUIRE(doc->footnotesMap().size() == 2);
 
     for (auto it = doc->footnotesMap().cbegin(), last = doc->footnotesMap().cend(); it != last; ++it) {
-        REQUIRE(it.value().m_footnote->items().size() == 1);
+        REQUIRE(it.value().footnote()->items().size() == 1);
     }
 }
 
@@ -1267,7 +1267,7 @@ TEST_CASE("370")
     REQUIRE(doc->footnotesMap().size() == 2);
 
     for (auto it = doc->footnotesMap().cbegin(), last = doc->footnotesMap().cend(); it != last; ++it) {
-        REQUIRE(it.value().m_footnote->items().size() == 1);
+        REQUIRE(it.value().footnote()->items().size() == 1);
     }
 }
 
@@ -1307,7 +1307,7 @@ TEST_CASE("370-1")
     REQUIRE(doc->footnotesMap().size() == 2);
 
     for (auto it = doc->footnotesMap().cbegin(), last = doc->footnotesMap().cend(); it != last; ++it) {
-        REQUIRE(it.value().m_footnote->items().size() == 1);
+        REQUIRE(it.value().footnote()->items().size() == 1);
     }
 }
 

@@ -8,10 +8,22 @@
 
 // md4qt include.
 #include "doc.h"
+#include "md4qt_export.h"
 #include "visitor.h"
 
 // Qt include.
 #include <QHash>
+#include <QScopedPointer>
+
+// C++ include.
+#include <memory>
+
+/*!
+ * \headerfile md4qt/html.h
+ * \inmodule md4qt
+ * \title HTML Utilities
+ * \brief HTML utilities.
+ */
 
 namespace MD
 {
@@ -26,7 +38,7 @@ namespace details
 /*!
  * \typealias MD::details::IdsMap
  * \inmodule md4qt
- * \inheaderfile md4qt/html.h
+ * \relates md4qt/html.h
  *
  * \brief Map of IDs to set them for items in HTML.
  *
@@ -37,6 +49,8 @@ using IdsMap = QHash<MD::Item *, QString>;
 //
 // HtmlVisitor
 //
+
+class HtmlVisitorPrivate;
 
 /*!
  * \class MD::details::HtmlVisitor
@@ -72,7 +86,7 @@ using IdsMap = QHash<MD::Item *, QString>;
  * MD::details::HtmlVisitor doesn't do this protection, so if in your case you use rendering of \c {LaTeX}
  * math equation and enframe them by \c {$} character in HTML, you will need something like the above example.
  */
-class HtmlVisitor : public Visitor
+class MD4QT_EXPORT HtmlVisitor : public Visitor
 {
 public:
     /*!
@@ -304,21 +318,23 @@ protected:
 
 protected:
     /*!
-     * HTML content.
+     * Returns HTML content.
      */
-    QString m_html;
+    QString &html();
     /*!
-     * Just collect footnote references?
+     * Returns just collect footnote references?
      */
-    bool m_justCollectFootnoteRefs = false;
+    bool &justCollectFootnoteRefs();
     /*!
-     * Just process footnote references and don't increment count number.
+     * Returns just process footnote references and don't increment count number.
      */
-    bool m_dontIncrementFootnoteCount = false;
+    bool &dontIncrementFootnoteCount();
     /*!
-     * Is this HTML wrapped in artcile tag?
+     * Returns is this HTML wrapped in artcile tag?
      */
-    bool m_isWrappedInArticle = true;
+    bool &isWrappedInArticle();
+
+    struct FootnoteRefStuffPrivate;
 
     /*!
      * \class MD::details::HtmlVisitor::FootnoteRefStuff
@@ -330,41 +346,73 @@ protected:
      *
      * ID of footnote reference in HTML looks like "ref-{FOOTNOTE_ID}-{NUMBER_OF_REFERENCE_WITH_THIS_FOOTNOTE_ID}"
      */
-    struct FootnoteRefStuff {
+    struct MD4QT_EXPORT FootnoteRefStuff {
+        FootnoteRefStuff();
+        FootnoteRefStuff(QString id,
+                         qsizetype count,
+                         qsizetype current);
+        ~FootnoteRefStuff();
+
+        FootnoteRefStuff(const FootnoteRefStuff &other);
+        FootnoteRefStuff &operator=(const FootnoteRefStuff &other);
+
+        FootnoteRefStuff(FootnoteRefStuff &&other) noexcept;
+        FootnoteRefStuff &operator=(FootnoteRefStuff &&other) noexcept;
+
         /*!
-         * ID of footnote.
-         *
-         * This ID places to {FOOTNOTE_ID}.
+         * Returns ID of footnote.
          */
-        QString m_id;
+        QString &id();
         /*!
-         * Count of references with this ID.
-         *
-         * Used to generate back links from footnote to footnote reference.
+         * Returns ID of footnote.
          */
-        qsizetype m_count = 0;
+        const QString &id() const;
         /*!
-         * Number of footnote reference with this ID.
-         *
-         * This number places to {NUMBER_OF_REFERENCE_WITH_THIS_FOOTNOTE_ID}.
+         * Returns count of references with this ID.
          */
-        qsizetype m_current = 0;
+        qsizetype &count();
+        /*!
+         * Returns count of references with this ID.
+         */
+        qsizetype count() const;
+        /*!
+         * Returns number of footnote reference with this ID.
+         */
+        qsizetype &current();
+        /*!
+         * Returns number of footnote reference with this ID.
+         */
+        qsizetype current() const;
+
+    private:
+        std::unique_ptr<FootnoteRefStuffPrivate> m_d;
     };
 
     /*!
-     * Vector of processed footnotes references.
+     * Returns vector of processed footnotes references.
      */
-    QVector<FootnoteRefStuff> m_fns;
+    QVector<FootnoteRefStuff> &fns();
     /*!
-     * Map of IDs to set to corresponding items.
+     * Returns vector of processed footnotes references.
      */
-    const IdsMap *m_idsMap = nullptr;
+    const QVector<FootnoteRefStuff> &fns() const;
+    /*!
+     * Returns map of IDs to set to corresponding items.
+     */
+    const IdsMap *idsMap() const;
+
+private:
+    friend class HtmlVisitorPrivate;
+
+    Q_DISABLE_COPY(HtmlVisitor)
+
+    QScopedPointer<HtmlVisitorPrivate> m_d;
 }; // class HtmlVisitor
 
 } /* namespace details */
 
 /*!
- * \inheaderfile md4qt/html.h
+ * \relates md4qt/html.h
  *
  * \brief Convert Document to HTML.
  *

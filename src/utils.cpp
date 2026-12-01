@@ -10,8 +10,64 @@
 #include "entities_map.h"
 #include "reverse_solidus.h"
 
+// Qt include.
+#include <QSet>
+#include <QUrl>
+
 namespace MD
 {
+
+void skipSpaces(Line &line)
+{
+    skipIf(line, [](const QChar &c) {
+        return c.isSpace();
+    });
+}
+
+bool isEmptyLine(Line &line)
+{
+    const auto st = line.currentState();
+
+    skipSpaces(line);
+    const auto empty = (line.position() == line.length());
+    line.restoreState(&st);
+
+    return empty;
+}
+
+bool isIn(const WithPosition &where,
+          const WithPosition &what)
+{
+    return (what.startLine() >= where.startLine()
+            && what.endLine() <= where.endLine()
+            && (what.startLine() == where.startLine() ? what.startColumn() >= where.startColumn() : true)
+            && (what.endLine() == where.endLine() ? what.endColumn() <= where.endColumn() : true));
+}
+
+bool isAsciiControl(const QChar &ch)
+{
+    const auto u = ch.unicode();
+
+    return (u <= 0x1F || u == 0x7F);
+}
+
+bool isValidUrl(const QString &url)
+{
+    const QUrl u(url, QUrl::StrictMode);
+
+    return (u.isValid() && !u.isRelative());
+}
+
+bool isAsciiLetter(const QChar &c)
+{
+    const auto u = c.unicode();
+    return ((u >= 65 && u <= 90) || (u >= 97 && u <= 122));
+}
+
+qsizetype indentFromColumn(int c)
+{
+    return (c ? c + 1 : c);
+}
 
 QString getMarkdownContent(ParagraphStream &stream,
                            qsizetype startPos,
@@ -23,7 +79,7 @@ QString getMarkdownContent(ParagraphStream &stream,
     bool first = true;
 
     ParagraphStream::State st;
-    st.m_lineNumber = startLine;
+    st.lineNumber() = startLine;
     stream.restoreState(&st);
 
     while (startLine <= endLine) {

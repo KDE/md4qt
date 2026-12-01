@@ -19,8 +19,13 @@
 namespace MD
 {
 
+class ATXHeadingParserPrivate
+{
+};
+
 ATXHeadingParser::ATXHeadingParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new ATXHeadingParserPrivate)
 {
 }
 

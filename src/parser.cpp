@@ -35,6 +35,9 @@
 
 // Qt include.
 #include <QFileInfo>
+#include <QHash>
+#include <QQueue>
+#include <QSet>
 
 // C++ include.
 #include <algorithm>
@@ -43,11 +46,28 @@
 namespace MD
 {
 
+struct ParseState {
+    BlockState m_state = BlockState::None;
+    Context *m_context = nullptr;
+    QSet<BlockParser *> m_skip;
+};
+
+class ParserPrivate
+{
+public:
+    QStringList m_parsedFiles;
+    QVector<QSharedPointer<BlockParser>> m_blockParsers;
+    Parser::InlineParsers m_allInlineParsers;
+    QHash<QChar, Parser::InlineParsers> m_inlineParsers;
+    Parser::AutolinkUriValidation m_autolinkUriValidation = Parser::AutolinkUriValidation::QUrl;
+};
+
 //
 // Parser
 //
 
 Parser::Parser()
+    : m_d(new ParserPrivate)
 {
     setBlockParsers(makeDefaultBlockParsersPipeline(this));
     setInlineParsers(makeDefaultInlineParsersPipeline());
@@ -104,6 +124,60 @@ QSharedPointer<Document> Parser::parse(const QString &fileName,
     reset();
 
     return doc;
+}
+
+Parser::AutolinkUriValidation Parser::autolinkUriValidation() const
+{
+    return m_d->m_autolinkUriValidation;
+}
+
+void Parser::setAutolinkUriValidation(AutolinkUriValidation validation)
+{
+    m_d->m_autolinkUriValidation = validation;
+}
+
+const Parser::BlockParsers &Parser::blockParsers() const
+{
+    return m_d->m_blockParsers;
+}
+
+void Parser::setBlockParsers(const BlockParsers &p)
+{
+    m_d->m_blockParsers = p;
+}
+
+Parser::InlineParsers Parser::inlineParsersFor(const QChar &c) const
+{
+    return m_d->m_inlineParsers.value(c);
+}
+
+void Parser::pushStateOfInliners()
+{
+    for (const auto &p : std::as_const(m_d->m_allInlineParsers)) {
+        p->pushState();
+    }
+}
+
+void Parser::popStateOfInliners()
+{
+    for (const auto &p : std::as_const(m_d->m_allInlineParsers)) {
+        p->popState();
+    }
+}
+
+void Parser::setInlineParsers(const InlineParsers &p)
+{
+    m_d->m_allInlineParsers = p;
+
+    m_d->m_inlineParsers.clear();
+
+    for (const auto &inl : p) {
+        const auto chars = inl->startDelimiterSymbols();
+
+        for (qsizetype i = 0; i < chars.size(); ++i) {
+            m_d->m_inlineParsers[chars[i]].append(inl);
+        }
+    }
 }
 
 Parser::BlockParsers Parser::makeDefaultBlockParsersPipeline(Parser *parser)
@@ -186,7 +260,7 @@ BlockParser *Parser::checkBlock(Line &line,
                                 Context &ctx) const
 {
     if (line.position() < line.length()) {
-        for (auto it = m_blockParsers.begin(), last = m_blockParsers.end(); it != last; ++it) {
+        for (auto it = m_d->m_blockParsers.begin(), last = m_d->m_blockParsers.end(); it != last; ++it) {
             const auto state = (*it)->check(line, stream, doc, ctx, QString(), QString(), true);
 
             if (state != BlockState::None) {
@@ -205,7 +279,7 @@ BlockParser *Parser::checkBlockExcluding(Line &line,
                                          const BlockParser *exclude) const
 {
     if (line.position() < line.length()) {
-        for (auto it = m_blockParsers.begin(), last = m_blockParsers.end(); it != last; ++it) {
+        for (auto it = m_d->m_blockParsers.begin(), last = m_d->m_blockParsers.end(); it != last; ++it) {
             if (it->get() != exclude) {
                 const auto state = (*it)->check(line, stream, doc, ctx, QString(), QString(), true);
 
@@ -410,7 +484,7 @@ void Parser::loopBlockParsers(Line &currentLine,
                               ParseState &state)
 {
     if (currentLine.position() < currentLine.length()) {
-        for (auto it = m_blockParsers.begin(), last = m_blockParsers.end(); it != last; ++it) {
+        for (auto it = m_d->m_blockParsers.begin(), last = m_d->m_blockParsers.end(); it != last; ++it) {
             if (&ctx.children().back() == state.m_context && state.m_skip.contains(it->get())) {
                 continue;
             }
@@ -532,7 +606,7 @@ void Parser::parseStream(QTextStream &s,
 
     parse(s, doc, path, fileName, linksToParse);
 
-    m_parsedFiles.push_back(anchor);
+    m_d->m_parsedFiles.push_back(anchor);
 
     resolveLinks(linksToParse, doc);
 
@@ -556,9 +630,9 @@ void Parser::parseStream(QTextStream &s,
                 continue;
             }
 
-            const auto pit = std::find(m_parsedFiles.cbegin(), m_parsedFiles.cend(), nextFileName);
+            const auto pit = std::find(m_d->m_parsedFiles.cbegin(), m_d->m_parsedFiles.cend(), nextFileName);
 
-            if (pit == m_parsedFiles.cend()) {
+            if (pit == m_d->m_parsedFiles.cend()) {
                 parseFile(nextFileName, recursive, doc, ext, &linksToParse, workingDirectory);
             }
         }
@@ -571,14 +645,14 @@ void Parser::parseStream(QTextStream &s,
 
 void Parser::resetParsers()
 {
-    std::for_each(m_blockParsers.begin(), m_blockParsers.end(), [](auto &parser) {
+    std::for_each(m_d->m_blockParsers.begin(), m_d->m_blockParsers.end(), [](auto &parser) {
         parser->resetOnAllContexts();
     });
 }
 
 void Parser::reset()
 {
-    m_parsedFiles.clear();
+    m_d->m_parsedFiles.clear();
     resetParsers();
 }
 

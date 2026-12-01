@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class SetextHeadingParserPrivate;
 
 /*!
  * \class MD::SetextHeadingParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Setext heading parser.
  */
-class SetextHeadingParser : public BlockParser
+class MD4QT_EXPORT SetextHeadingParser : public BlockParser
 {
 public:
     explicit SetextHeadingParser(Parser *parser);
@@ -160,6 +166,11 @@ public:
      */
     static bool isSetext(Line &line,
                          Context &ctx);
+
+private:
+    Q_DISABLE_COPY(SetextHeadingParser)
+
+    QScopedPointer<SetextHeadingParserPrivate> m_d;
 }; // class SetextHeadingParser
 
 } /* namespace MD */

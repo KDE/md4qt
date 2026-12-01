@@ -8,10 +8,13 @@
 
 // md4qt include.
 #include "doc.h"
+#include "md4qt_export.h"
 #include "yaml_parser.h"
 
 namespace MD
 {
+
+class VisitorPrivate;
 
 //
 // Visitor
@@ -28,7 +31,7 @@ namespace MD
  *
  * \sa MD::details::AlgoVisitor, MD::details::HtmlVisitor, MD::PosCache.
  */
-class Visitor
+class MD4QT_EXPORT Visitor
 {
 public:
     /*!
@@ -226,13 +229,22 @@ protected:
 
 protected:
     /*!
-     * All available m_anchors in the document.
+     * Returns all available anchors in the document.
      */
-    QStringList m_anchors;
+    const QStringList &anchors() const;
+    /*!
+     * Returns all available anchors in the document.
+     */
+    QStringList &anchors();
     /*!
      * Document.
      */
-    QSharedPointer<Document> m_doc;
+    QSharedPointer<Document> doc() const;
+
+private:
+    Q_DISABLE_COPY(Visitor)
+
+    QScopedPointer<VisitorPrivate> m_d;
 }; // class Visitor
 
 } /* namespace MD */

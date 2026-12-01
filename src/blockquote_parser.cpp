@@ -5,12 +5,24 @@
 
 // md4qt include.
 #include "blockquote_parser.h"
+#include "constants.h"
+#include "utils.h"
+
+// Qt include.
+#include <QHash>
 
 namespace MD
 {
 
+class BlockquoteParserPrivate
+{
+public:
+    QHash<const Context *, QSharedPointer<Blockquote>> m_quotes;
+};
+
 BlockquoteParser::BlockquoteParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new BlockquoteParserPrivate)
 {
 }
 
@@ -27,6 +39,27 @@ void BlockquoteParser::processGreaterSign(Line &currentLine,
     }
 
     ctx.appendChildIndent(indentFromColumn(column));
+}
+
+bool BlockquoteParser::isBlockquote(Line &currentLine,
+                                    const Context &ctx) const
+{
+    const auto st = currentLine.currentState();
+    skipSpaces(currentLine);
+
+    const auto res = (ctx.isInIndent(currentLine.column()) && currentLine.currentChar() == s_greaterSignChar);
+
+    if (!res) {
+        currentLine.restoreState(&st);
+    }
+
+    return res;
+}
+
+bool BlockquoteParser::isBlockquoteOrLazyLine(Line &currentLine,
+                                              const Context &ctx) const
+{
+    return (isBlockquote(currentLine, ctx) || ctx.isLazyLine(currentLine.lineNumber()));
 }
 
 BlockState BlockquoteParser::check(Line &currentLine,
@@ -98,7 +131,7 @@ BlockState BlockquoteParser::process(Line &currentLine,
                                      const QString &fileName,
                                      QStringList &linksToParse)
 {
-    if (isEmptyLine(currentLine) && !m_quotes.contains(&ctx)) {
+    if (isEmptyLine(currentLine) && !m_d->m_quotes.contains(&ctx)) {
         currentLine.skip();
 
         return BlockState::NotStartedYet;
@@ -110,15 +143,15 @@ BlockState BlockquoteParser::process(Line &currentLine,
 
     QSharedPointer<Blockquote> quote;
 
-    if (!m_quotes.contains(&ctx)) {
+    if (!m_d->m_quotes.contains(&ctx)) {
         quote = QSharedPointer<Blockquote>::create();
         quote->setStartColumn(currentLine.position());
         quote->setStartLine(currentLine.lineNumber());
         parent->appendItem(quote);
         ctx.setItem(quote.get());
-        m_quotes.insert(&ctx, quote);
+        m_d->m_quotes.insert(&ctx, quote);
     } else {
-        quote = m_quotes[&ctx];
+        quote = m_d->m_quotes[&ctx];
     }
 
     if (isBlockquoteOrLazyLine(currentLine, ctx)) {
@@ -144,13 +177,13 @@ BlockState BlockquoteParser::process(Line &currentLine,
 
 QSharedPointer<Block> BlockquoteParser::currentBlock(const Context &ctx) const
 {
-    return m_quotes.value(&ctx, nullptr);
+    return m_d->m_quotes.value(&ctx, nullptr);
 }
 
 void BlockquoteParser::reset(Context &ctx)
 {
-    if (m_quotes.contains(&ctx)) {
-        m_quotes.remove(&ctx);
+    if (m_d->m_quotes.contains(&ctx)) {
+        m_d->m_quotes.remove(&ctx);
     }
 
     BlockParser::reset(ctx);
@@ -160,7 +193,7 @@ void BlockquoteParser::reset(Context &ctx)
 
 void BlockquoteParser::resetOnAllContexts()
 {
-    m_quotes.clear();
+    m_d->m_quotes.clear();
 }
 
 bool BlockquoteParser::mayBreakParagraph(Line &,

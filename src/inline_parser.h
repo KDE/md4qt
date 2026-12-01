@@ -8,6 +8,10 @@
 
 // md4qt include.
 #include "doc.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
@@ -17,6 +21,7 @@ class InlineContext;
 class ParagraphStream;
 class Parser;
 class ReverseSolidusHandler;
+class InlineParserPrivate;
 
 /*!
  * \class MD::InlineParser
@@ -28,7 +33,7 @@ class ReverseSolidusHandler;
  * Instances of this class invoke during parsing process for checking specific
  * rules to handle this or that type of an inline.
  */
-class InlineParser
+class MD4QT_EXPORT InlineParser
 {
 protected:
     InlineParser();
@@ -89,6 +94,11 @@ public:
      * Returns string with all symbols that can start this kind of inline.
      */
     virtual QString startDelimiterSymbols() const = 0;
+
+private:
+    Q_DISABLE_COPY(InlineParser)
+
+    QScopedPointer<InlineParserPrivate> m_d;
 }; // class InlineParser
 
 } /* namespace MD */

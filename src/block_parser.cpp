@@ -8,11 +8,25 @@
 #include "paragraph_parser.h"
 #include "parser.h"
 
+// Qt include.
+#include <QQueue>
+
 namespace MD
 {
 
+class BlockParserPrivate
+{
+public:
+    BlockParserPrivate(Parser *parser)
+        : m_parser(parser)
+    {
+    }
+
+    Parser *m_parser;
+};
+
 BlockParser::BlockParser(Parser *parser)
-    : m_parser(parser)
+    : m_d(new BlockParserPrivate(parser))
 {
 }
 
@@ -20,7 +34,7 @@ BlockParser::~BlockParser() = default;
 
 Parser *BlockParser::parser() const
 {
-    return m_parser;
+    return m_d->m_parser;
 }
 
 BlockState BlockParser::processOneTime(Line &currentLine,

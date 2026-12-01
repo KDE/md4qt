@@ -8,9 +8,15 @@
 
 // md4qt include
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class FencedCodeParserPrivate;
 
 /*!
  * \class MD::FencedCodeParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Fenced code parser.
  */
-class FencedCodeParser : public BlockParser
+class MD4QT_EXPORT FencedCodeParser : public BlockParser
 {
 public:
     explicit FencedCodeParser(Parser *parser);
@@ -165,16 +171,9 @@ public:
                 QStringList &linksToParse) override;
 
 private:
-    WithPosition m_startDelim;
-    QChar m_startChar;
-    QSharedPointer<Code> m_code;
-    QSharedPointer<Paragraph> m_mathParagraph;
-    QSharedPointer<Math> m_math;
-    qsizetype m_emptyColumn;
-    qsizetype m_emptyColumnLine;
-    qsizetype m_openCount = 0;
-    qsizetype m_emptyLinesCount = 0;
-    qsizetype m_startColumn = 0;
+    Q_DISABLE_COPY(FencedCodeParser)
+
+    QScopedPointer<FencedCodeParserPrivate> m_d;
 }; // class FencedCodeParser
 
 } /* namespace MD */

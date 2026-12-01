@@ -9,15 +9,24 @@
 namespace MD
 {
 
-const QChar UnderlineEmphasisParser::m_symbol = QLatin1Char('_');
+class UnderlineEmphasisParserPrivate
+{
+public:
+    static const QChar m_symbol;
+};
 
-UnderlineEmphasisParser::UnderlineEmphasisParser() = default;
+const QChar UnderlineEmphasisParserPrivate::m_symbol = QLatin1Char('_');
+
+UnderlineEmphasisParser::UnderlineEmphasisParser()
+    : m_d(new UnderlineEmphasisParserPrivate)
+{
+}
 
 UnderlineEmphasisParser::~UnderlineEmphasisParser() = default;
 
 const QChar &UnderlineEmphasisParser::symbol() const
 {
-    return m_symbol;
+    return m_d->m_symbol;
 }
 
 bool UnderlineEmphasisParser::isLeftFlanking(const QChar &before,

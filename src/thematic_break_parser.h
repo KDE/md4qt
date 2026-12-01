@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class ThematicBreakParserPrivate;
 
 /*!
  * \class MD::ThematicBreakParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Thematic break parser.
  */
-class ThematicBreakParser : public BlockParser
+class MD4QT_EXPORT ThematicBreakParser : public BlockParser
 {
 public:
     explicit ThematicBreakParser(Parser *parser);
@@ -134,6 +140,11 @@ public:
                            TextStream &stream,
                            QSharedPointer<Document> doc,
                            Context &ctx) const override;
+
+private:
+    Q_DISABLE_COPY(ThematicBreakParser)
+
+    QScopedPointer<ThematicBreakParserPrivate> m_d;
 }; // class ThematicBreakParser
 
 } /* namespace MD */

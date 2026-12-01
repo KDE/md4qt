@@ -16,7 +16,14 @@
 namespace MD
 {
 
-EmphasisParser::EmphasisParser() = default;
+class EmphasisParserPrivate
+{
+};
+
+EmphasisParser::EmphasisParser()
+    : m_d(new EmphasisParserPrivate)
+{
+}
 
 EmphasisParser::~EmphasisParser() = default;
 
@@ -98,12 +105,12 @@ bool EmphasisParser::isRightFlanking(const QChar &before,
 int lengthForward(const InlineContext::DelimiterQueue &emph,
                   qsizetype idx)
 {
-    const auto *parser = emph[idx].m_parser;
+    const auto *parser = emph[idx].parser();
     int len = 1;
-    const auto pos = emph[idx].m_pos;
+    const auto pos = emph[idx].pos();
 
     for (qsizetype i = idx + 1; i < emph.size(); ++i) {
-        if (emph[i].m_line == emph[idx].m_line && emph[i].m_parser == parser && emph[i].m_pos == pos + len) {
+        if (emph[i].line() == emph[idx].line() && emph[i].parser() == parser && emph[i].pos() == pos + len) {
             ++len;
         } else {
             break;
@@ -116,12 +123,12 @@ int lengthForward(const InlineContext::DelimiterQueue &emph,
 int lengthBackward(const InlineContext::DelimiterQueue &emph,
                    qsizetype idx)
 {
-    const auto *parser = emph[idx].m_parser;
+    const auto *parser = emph[idx].parser();
     int len = 1;
-    const auto pos = emph[idx].m_pos;
+    const auto pos = emph[idx].pos();
 
     for (qsizetype i = idx - 1; i >= 0; --i) {
-        if (emph[i].m_line == emph[idx].m_line && emph[i].m_parser == parser && emph[i].m_pos == pos - len) {
+        if (emph[i].line() == emph[idx].line() && emph[i].parser() == parser && emph[i].pos() == pos - len) {
             ++len;
         } else {
             break;
@@ -146,21 +153,21 @@ void EmphasisParser::processEmphasises(InlineContext &ctx)
 {
     if (!ctx.delims().isEmpty()) {
         for (qsizetype i = 0; i < ctx.delims().size(); ++i) {
-            if (ctx.delims()[i].m_rightFlanking) {
+            if (ctx.delims()[i].rightFlanking()) {
                 const auto lengthRight = lengthForward(ctx.delims(), i);
                 const auto tmpLengthLeft = lengthBackward(ctx.delims(), i) - 1;
 
                 bool processed = false;
 
                 for (qsizetype j = i - tmpLengthLeft - 1; j >= 0; --j) {
-                    if (ctx.delims()[j].m_parser == ctx.delims()[i].m_parser && ctx.delims()[j].m_leftFlanking) {
+                    if (ctx.delims()[j].parser() == ctx.delims()[i].parser() && ctx.delims()[j].leftFlanking()) {
                         const auto lengthLeft = lengthBackward(ctx.delims(), j);
 
-                        bool canMatch = !(((ctx.delims()[i].m_leftFlanking && ctx.delims()[i].m_rightFlanking)
-                                           || (ctx.delims()[j].m_leftFlanking && ctx.delims()[j].m_rightFlanking))
+                        bool canMatch = !(((ctx.delims()[i].leftFlanking() && ctx.delims()[i].rightFlanking())
+                                           || (ctx.delims()[j].leftFlanking() && ctx.delims()[j].rightFlanking()))
                                           && (isMult3(lengthLeft, lengthRight + tmpLengthLeft)));
                         canMatch = canMatch
-                            && (staticCast(ctx.delims()[i].m_parser)->isLengthCorrespond() ? lengthLeft == lengthRight
+                            && (staticCast(ctx.delims()[i].parser())->isLengthCorrespond() ? lengthLeft == lengthRight
                                                                                            : true);
 
                         if (canMatch) {
@@ -170,24 +177,24 @@ void EmphasisParser::processEmphasises(InlineContext &ctx)
                             i -= i - j - 1;
 
                             if (lengthLeft <= lengthRight) {
-                                ctx.openStyles().append(staticCast(ctx.delims()[i - 1].m_parser)
-                                                            ->openStyles(ctx.delims()[i - lengthLeft].m_pos,
-                                                                         ctx.delims()[i - 1].m_line,
+                                ctx.openStyles().append(staticCast(ctx.delims()[i - 1].parser())
+                                                            ->openStyles(ctx.delims()[i - lengthLeft].pos(),
+                                                                         ctx.delims()[i - 1].line(),
                                                                          lengthLeft));
                                 ctx.closeStyles().append(
-                                    staticCast(ctx.delims()[i].m_parser)
-                                        ->closeStyles(ctx.delims()[i].m_pos, ctx.delims()[i].m_line, lengthLeft));
+                                    staticCast(ctx.delims()[i].parser())
+                                        ->closeStyles(ctx.delims()[i].pos(), ctx.delims()[i].line(), lengthLeft));
                                 ctx.delims().remove(i, lengthLeft);
                                 ctx.delims().remove(i - lengthLeft, lengthLeft);
                                 i -= lengthLeft + 1;
                             } else {
-                                ctx.openStyles().append(staticCast(ctx.delims()[i - 1].m_parser)
-                                                            ->openStyles(ctx.delims()[i - lengthRight].m_pos,
-                                                                         ctx.delims()[i - 1].m_line,
+                                ctx.openStyles().append(staticCast(ctx.delims()[i - 1].parser())
+                                                            ->openStyles(ctx.delims()[i - lengthRight].pos(),
+                                                                         ctx.delims()[i - 1].line(),
                                                                          lengthRight));
                                 ctx.closeStyles().append(
-                                    staticCast(ctx.delims()[i].m_parser)
-                                        ->closeStyles(ctx.delims()[i].m_pos, ctx.delims()[i].m_line, lengthRight));
+                                    staticCast(ctx.delims()[i].parser())
+                                        ->closeStyles(ctx.delims()[i].pos(), ctx.delims()[i].line(), lengthRight));
                                 ctx.delims().remove(i, lengthRight);
                                 ctx.delims().remove(i - lengthRight, lengthRight);
                                 i -= lengthRight + 1;
@@ -200,7 +207,7 @@ void EmphasisParser::processEmphasises(InlineContext &ctx)
                     }
                 }
 
-                if (!processed && !ctx.delims()[i].m_leftFlanking) {
+                if (!processed && !ctx.delims()[i].leftFlanking()) {
                     ctx.delims().remove(i--, lengthRight);
                 }
             }
@@ -216,6 +223,19 @@ void EmphasisParser::processEmphasises(InlineContext &ctx)
 QString EmphasisParser::startDelimiterSymbols() const
 {
     return QString(symbol());
+}
+
+bool EmphasisParser::isUnicodeWhitespace(const QChar &ch) const
+{
+    const auto c = ch.unicode();
+
+    if (ch.category() == QChar::Separator_Space) {
+        return true;
+    } else if (c == 0x09 || c == 0x0A || c == 0x0C || c == 0x0D) {
+        return true;
+    } else {
+        return false;
+    }
 }
 
 } /* namespace MD */

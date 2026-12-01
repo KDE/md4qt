@@ -15,6 +15,10 @@
 namespace MD
 {
 
+class AutolinkParserPrivate
+{
+};
+
 QString readURI(Line &line)
 {
     QString url;
@@ -40,7 +44,10 @@ QString readURI(Line &line)
     return QString();
 }
 
-AutolinkParser::AutolinkParser() = default;
+AutolinkParser::AutolinkParser()
+    : m_d(new AutolinkParserPrivate)
+{
+}
 
 AutolinkParser::~AutolinkParser() = default;
 

@@ -8,11 +8,17 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
 
 class InlineContext;
+class ParagraphParserPrivate;
+enum class RefLinkState;
 
 /*!
  * \class MD::ParagraphParser
@@ -23,7 +29,7 @@ class InlineContext;
  *
  * Paragraph parser.
  */
-class ParagraphParser : public BlockParser
+class MD4QT_EXPORT ParagraphParser : public BlockParser
 {
 public:
     explicit ParagraphParser(Parser *parser);
@@ -205,26 +211,6 @@ public:
     static QString paragraphToLabel(QSharedPointer<Paragraph> p);
 
 private:
-    enum class RefLinkState {
-        Wrong,
-        Continue,
-        Finished
-    }; // enum class RefLinkState
-
-    enum class RefLinkParserStage {
-        // [
-        S0,
-        // label
-        S1,
-        // ]:
-        S2,
-        // url
-        S3,
-        // title
-        S4,
-        SF
-    }; // enum class RefLinkParserStage
-
     RefLinkState checkForReferenceLink(Line &currentLine,
                                        QSharedPointer<Document> doc,
                                        const Context &ctx,
@@ -238,21 +224,9 @@ private:
                             qsizetype pStartlineNumber);
 
 private:
-    QSharedPointer<Paragraph> m_paragraph;
-    QSharedPointer<Link> m_reference;
-    qsizetype m_startLine = -1;
-    RefLinkParserStage m_refLinkStage = RefLinkParserStage::S0;
-    QString m_refLinkLabel;
-    QString m_refLinkTitle;
-    QString m_refMdContent;
-    WithPosition m_refLinkTextPos;
-    WithPosition m_refLinkUrlPos;
-    WithPosition m_refLinkTitlePos;
-    QChar m_refLinkTitleStartChar;
-    bool m_wasSpace = false;
-    bool m_finished = false;
-    int m_refLinkStartParenthesisCount = 0;
-    qsizetype m_refLinkTitleStartPos = -1;
+    Q_DISABLE_COPY(ParagraphParser)
+
+    QScopedPointer<ParagraphParserPrivate> m_d;
 }; // class ParagraphParser
 
 } /* namespace MD */

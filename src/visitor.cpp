@@ -13,19 +13,50 @@ namespace MD
 // Visitor
 //
 
-Visitor::Visitor() = default;
+class VisitorPrivate
+{
+public:
+    /*
+     * All available anchors in the document.
+     */
+    QStringList m_anchors;
+    /*
+     * Document.
+     */
+    QSharedPointer<Document> m_doc;
+};
+
+Visitor::Visitor()
+    : m_d(new VisitorPrivate)
+{
+}
 
 Visitor::~Visitor() = default;
 
+const QStringList &Visitor::anchors() const
+{
+    return m_d->m_anchors;
+}
+
+QStringList &Visitor::anchors()
+{
+    return m_d->m_anchors;
+}
+
+QSharedPointer<Document> Visitor::doc() const
+{
+    return m_d->m_doc;
+}
+
 void Visitor::process(QSharedPointer<Document> d)
 {
-    m_anchors.clear();
-    m_doc = d;
+    anchors().clear();
+    m_d->m_doc = d;
 
-    for (auto it = m_doc->items().cbegin(), last = m_doc->items().cend(); it != last; ++it) {
+    for (auto it = m_d->m_doc->items().cbegin(), last = m_d->m_doc->items().cend(); it != last; ++it) {
         switch ((*it)->type()) {
         case ItemType::Anchor:
-            m_anchors.push_back(static_cast<Anchor *>(it->get())->label());
+            anchors().push_back(static_cast<Anchor *>(it->get())->label());
             break;
 
         default:
@@ -33,7 +64,7 @@ void Visitor::process(QSharedPointer<Document> d)
         }
     }
 
-    for (auto it = m_doc->items().cbegin(), last = m_doc->items().cend(); it != last; ++it) {
+    for (auto it = m_d->m_doc->items().cbegin(), last = m_d->m_doc->items().cend(); it != last; ++it) {
         if (static_cast<int>((*it)->type()) >= static_cast<int>(ItemType::UserDefined)) {
             onUserDefined(it->get());
         } else {

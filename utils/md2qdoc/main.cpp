@@ -359,13 +359,13 @@ protected:
     {
         QString url = l->url();
 
-        const auto lit = this->m_doc->labeledLinks().find(url);
+        const auto lit = this->doc()->labeledLinks().find(url);
 
-        if (lit != this->m_doc->labeledLinks().cend()) {
+        if (lit != this->doc()->labeledLinks().cend()) {
             url = lit.value()->url();
         }
 
-        if (std::find(this->m_anchors.cbegin(), this->m_anchors.cend(), url) != this->m_anchors.cend()) {
+        if (std::find(this->anchors().cbegin(), this->anchors().cend(), url) != this->anchors().cend()) {
             url.remove(m_workingDirectory);
             url.append(QStringLiteral(".html"));
 
@@ -373,10 +373,10 @@ protected:
                 url.insert(url.lastIndexOf(QStringLiteral("/")) + 1, m_prefix + QStringLiteral("-"));
             }
         } else if (url.startsWith(QStringLiteral("#"))) {
-            const auto it = this->m_doc->labeledHeadings().find(url);
+            const auto it = this->doc()->labeledHeadings().find(url);
 
-            if (it == this->m_doc->labeledHeadings().cend()) {
-                auto path = static_cast<MD::Anchor *>(this->m_doc->items().at(0).get())->label();
+            if (it == this->doc()->labeledHeadings().cend()) {
+                auto path = static_cast<MD::Anchor *>(this->doc()->items().at(0).get())->label();
                 const auto sp = path.lastIndexOf(QStringLiteral("/"));
                 path.remove(sp, path.length() - sp);
                 const auto p = url.indexOf(path) - 1;

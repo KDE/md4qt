@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "inline_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class HardLineBreakParserPrivate;
 
 /*!
  * \class MD::HardLineBreakParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Hard line break parser.
  */
-class HardLineBreakParser : public InlineParser
+class MD4QT_EXPORT HardLineBreakParser : public InlineParser
 {
 public:
     HardLineBreakParser();
@@ -67,6 +73,11 @@ public:
      * Returns string with all symbols that can start this kind of inline.
      */
     QString startDelimiterSymbols() const override;
+
+private:
+    Q_DISABLE_COPY(HardLineBreakParser)
+
+    QScopedPointer<HardLineBreakParserPrivate> m_d;
 }; // class HardLineBreakParser
 
 } /* namespace MD */

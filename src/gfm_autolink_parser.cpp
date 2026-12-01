@@ -11,6 +11,9 @@
 #include "reverse_solidus.h"
 #include "utils.h"
 
+// Qt include.
+#include <QUrl>
+
 // C++ include.
 #include <utility>
 
@@ -99,18 +102,18 @@ inline void makeLink(const Line::State &start,
     auto link = QSharedPointer<Link>::create();
 
     link->setUrl(url);
-    link->setUrlPos({start.m_pos, lineNumber, start.m_pos + length - 1, lineNumber});
+    link->setUrlPos({start.pos(), lineNumber, start.pos() + length - 1, lineNumber});
     link->setTextPos(link->urlPos());
-    link->setStartColumn(start.m_pos);
+    link->setStartColumn(start.pos());
     link->setStartLine(lineNumber);
-    link->setEndColumn(start.m_pos + length - 1);
+    link->setEndColumn(start.pos() + length - 1);
     link->setEndLine(lineNumber);
     link->setMarkdownContent(url.sliced(url.length() - length));
 
     ctx.inlines().append(link);
 
-    end.m_pos -= skip;
-    end.m_column -= skip;
+    end.pos() -= skip;
+    end.column() -= skip;
 
     line.restoreState(&end);
 }
@@ -127,8 +130,19 @@ inline bool isValidHttpAutolink(const QString &url,
     }
 }
 
+class GfmAutolinkParserPrivate
+{
+public:
+    GfmAutolinkParserPrivate(QSharedPointer<LinkImageParser> linkParser)
+        : m_linkParser(linkParser)
+    {
+    }
+
+    QSharedPointer<LinkImageParser> m_linkParser;
+};
+
 GfmAutolinkParser::GfmAutolinkParser(QSharedPointer<LinkImageParser> linkParser)
-    : m_linkParser(linkParser)
+    : m_d(new GfmAutolinkParserPrivate(linkParser))
 {
 }
 
@@ -147,7 +161,7 @@ bool GfmAutolinkParser::check(Line &line,
     if (isPrevSymbolAllowed(line.prevChar())) {
         const auto st = line.currentState();
 
-        auto url = readLink(line, m_linkParser, stream, ctx, doc, path, fileName, linksToParse, parser);
+        auto url = readLink(line, m_d->m_linkParser, stream, ctx, doc, path, fileName, linksToParse, parser);
 
         if (!url.first.isEmpty()) {
             const auto skip = skipAtEnd(url.first);

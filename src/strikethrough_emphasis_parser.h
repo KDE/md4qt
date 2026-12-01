@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "emphasis_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class StrikethroughEmphasisParserPrivate;
 
 /*!
  * \class MD::StrikethroughEmphasisParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Strikethrough emphasis parser.
  */
-class StrikethroughEmphasisParser : public EmphasisParser
+class MD4QT_EXPORT StrikethroughEmphasisParser : public EmphasisParser
 {
 public:
     StrikethroughEmphasisParser();
@@ -71,7 +77,9 @@ public:
                                              qsizetype length) const override;
 
 private:
-    static const QChar m_symbol;
+    Q_DISABLE_COPY(StrikethroughEmphasisParser)
+
+    QScopedPointer<StrikethroughEmphasisParserPrivate> m_d;
 }; // class StrikethroughEmphasisParser
 
 } /* namespace MD */

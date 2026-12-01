@@ -8,17 +8,20 @@
 
 // md4qt include.
 #include "inline_parser.h"
+#include "md4qt_export.h"
 #include "text_stream.h"
 
 // Qt include.
-#include <QStack>
-#include <QVector>
+#include <QScopedPointer>
 
 // C++ include.
 #include <utility>
 
 namespace MD
 {
+
+class LinkImageParserPrivate;
+struct Delim;
 
 /*!
  * \class MD::LinkImageParser
@@ -29,7 +32,7 @@ namespace MD
  *
  * Link and image parser.
  */
-class LinkImageParser : public InlineParser
+class MD4QT_EXPORT LinkImageParser : public InlineParser
 {
 public:
     LinkImageParser();
@@ -90,35 +93,15 @@ public:
     QString startDelimiterSymbols() const override;
 
 private:
-    struct State {
-        struct Delim {
-            enum Type {
-                Image,
-                Link,
-                RightSquare
-            };
-
-            ParagraphStream::State m_streamState;
-            Line::State m_lineState;
-            Type m_type;
-            bool m_active = true;
-        };
-
-        QVector<Delim> m_openers;
-    };
-
-    QStack<State> m_states;
-
-private:
     qsizetype findOpener();
     void clearLinkOpenersAndCtx(qsizetype idx,
-                                const State::Delim &startDelim,
+                                const Delim &startDelim,
                                 const ParagraphStream::State &endStreamState,
                                 const Line::State &endLineState,
                                 InlineContext &ctx);
     std::pair<bool,
               bool>
-    checkShortcutLinkImage(const State::Delim &startDelim,
+    checkShortcutLinkImage(const Delim &startDelim,
                            const ParagraphStream::State &endStreamState,
                            const Line::State &endLineState,
                            ParagraphStream &stream,
@@ -128,7 +111,7 @@ private:
                            const QString &fileName,
                            QStringList &linksToParse,
                            Parser &parser);
-    bool checkInlineLinkImage(const State::Delim &startDelim,
+    bool checkInlineLinkImage(const Delim &startDelim,
                               const ParagraphStream::State &endDescStreamState,
                               const Line::State &endDescLineState,
                               const ParagraphStream::State &endStreamState,
@@ -140,7 +123,7 @@ private:
                               const QString &fileName,
                               QStringList &linksToParse,
                               Parser &parser);
-    bool checkRefLinkImage(const State::Delim &startDelim,
+    bool checkRefLinkImage(const Delim &startDelim,
                            const ParagraphStream::State &endDescStreamState,
                            const Line::State &endDescLineState,
                            const ParagraphStream::State &endStreamState,
@@ -157,8 +140,8 @@ private:
                   QStringList &linksToParse,
                   const QString &path,
                   const QString &fileName,
-                  const State::Delim &startParagraphDelim,
-                  const State::Delim &endParagraphDelim,
+                  const Delim &startParagraphDelim,
+                  const Delim &endParagraphDelim,
                   ParagraphStream &stream,
                   InlineContext &ctx,
                   const WithPosition &textPos,
@@ -174,8 +157,8 @@ private:
                    QStringList &linksToParse,
                    const QString &path,
                    const QString &fileName,
-                   const State::Delim &startParagraphDelim,
-                   const State::Delim &endParagraphDelim,
+                   const Delim &startParagraphDelim,
+                   const Delim &endParagraphDelim,
                    ParagraphStream &stream,
                    InlineContext &ctx,
                    const WithPosition &textPos,
@@ -192,15 +175,15 @@ private:
                        const QString &fileName);
     std::pair<QSharedPointer<Paragraph>,
               QString>
-    parseDescription(const State::Delim &startParagraphDelim,
-                     const State::Delim &endParagraphDelim,
+    parseDescription(const Delim &startParagraphDelim,
+                     const Delim &endParagraphDelim,
                      ParagraphStream &stream,
                      Parser &parser,
                      QSharedPointer<Document> doc,
                      const QString &path,
                      const QString &fileName,
                      QStringList &linksToParse);
-    QString readLabel(const State::Delim &startDelim,
+    QString readLabel(const Delim &startDelim,
                       const ParagraphStream::State &endStreamState,
                       const Line::State &endLineState,
                       ParagraphStream &stream,
@@ -208,8 +191,8 @@ private:
                       qsizetype &startLabelLine,
                       qsizetype &endLabelPos,
                       qsizetype &endLabelLine,
-                      State::Delim &startParagraphDelim,
-                      State::Delim &endParagraphDelim,
+                      Delim &startParagraphDelim,
+                      Delim &endParagraphDelim,
                       qsizetype &startTextPos,
                       qsizetype &startTextLine,
                       qsizetype &endTextPos,
@@ -217,6 +200,11 @@ private:
     void setImgAndP(const std::pair<QSharedPointer<Paragraph>,
                                     QString> &p,
                     QSharedPointer<Link> link);
+
+private:
+    Q_DISABLE_COPY(LinkImageParser)
+
+    QScopedPointer<LinkImageParserPrivate> m_d;
 }; // class LinkImageParser
 
 } /* namespace MD */

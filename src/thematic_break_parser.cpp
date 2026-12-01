@@ -10,8 +10,13 @@
 namespace MD
 {
 
+class ThematicBreakParserPrivate
+{
+};
+
 ThematicBreakParser::ThematicBreakParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new ThematicBreakParserPrivate)
 {
 }
 

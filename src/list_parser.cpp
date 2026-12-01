@@ -11,11 +11,30 @@
 #include "setext_heading_parser.h"
 #include "utils.h"
 
+// Qt include.
+#include <QQueue>
+
 namespace MD
 {
 
+struct ListProcessState {
+    BlockState m_state = BlockState::None;
+    QSharedPointer<ListItem> m_item;
+    bool m_makeNewList;
+};
+
+class ListParserPrivate
+{
+public:
+    QSharedPointer<List> m_list;
+    QSharedPointer<ListItem> m_lastListItem;
+    bool m_lastItemIsEmpty = false;
+    BlockState m_lastBlockState = BlockState::None;
+};
+
 ListParser::ListParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new ListParserPrivate)
 {
 }
 
@@ -137,7 +156,7 @@ BlockState ListParser::check(Line &currentLine,
 
             skipList(currentLine);
 
-            if (isFormedList(currentLine, (checkWithoutProcessing ? dummy : m_lastItemIsEmpty), space)) {
+            if (isFormedList(currentLine, (checkWithoutProcessing ? dummy : m_d->m_lastItemIsEmpty), space)) {
                 // This is processing of list item inside list item in one line, like "* * list"
                 // In this case we should not append new child context so returning ContinueWithoutAppendingChildCtx.
                 if (ctx.parent() && ctx.parent()->block() && ctx.parent()->block() == this) {
@@ -160,7 +179,7 @@ BlockState ListParser::check(Line &currentLine,
                 skipSpaces(currentLine);
 
                 const auto column =
-                    (currentLine.column() - c > 4 ? c : (m_lastItemIsEmpty ? c : currentLine.column() - 1))
+                    (currentLine.column() - c > 4 ? c : (m_d->m_lastItemIsEmpty ? c : currentLine.column() - 1))
                     + (space ? 0 : 1);
 
                 if (column == c) {
@@ -207,17 +226,22 @@ void ListParser::finishFirstChild(Line &currentLine,
                                   bool makeListItem,
                                   QStringList &linksToParse)
 {
-    if ((m_lastBlockState == BlockState::Continue || m_lastBlockState == BlockState::NotStartedYet) && makeListItem) {
+    if ((m_d->m_lastBlockState == BlockState::Continue || m_d->m_lastBlockState == BlockState::NotStartedYet)
+        && makeListItem) {
         if (ctx.children().front().block()) {
             if (ctx.children().front().firstLineNumber() < currentLine.lineNumber()) {
-                ctx.children()
-                    .front()
-                    .block()
-                    ->finish(currentLine, stream, doc, m_lastListItem, ctx.topChild(), path, fileName, linksToParse);
+                ctx.children().front().block()->finish(currentLine,
+                                                       stream,
+                                                       doc,
+                                                       m_d->m_lastListItem,
+                                                       ctx.topChild(),
+                                                       path,
+                                                       fileName,
+                                                       linksToParse);
                 ctx.topChild().block()->reset(ctx.topChild());
                 ctx.popChild();
 
-                m_lastBlockState = BlockState::None;
+                m_d->m_lastBlockState = BlockState::None;
             }
         }
     }
@@ -240,14 +264,14 @@ inline ListItemSymbol listItemSymbol(const QChar &ch)
     }
 }
 
-ListParser::ListProcessState ListParser::processList(Line &currentLine,
-                                                     TextStream &stream,
-                                                     QSharedPointer<Document> doc,
-                                                     Context &ctx,
-                                                     const QString &path,
-                                                     const QString &fileName,
-                                                     bool makeListItem,
-                                                     QStringList &linksToParse)
+ListProcessState ListParser::processList(Line &currentLine,
+                                         TextStream &stream,
+                                         QSharedPointer<Document> doc,
+                                         Context &ctx,
+                                         const QString &path,
+                                         const QString &fileName,
+                                         bool makeListItem,
+                                         QStringList &linksToParse)
 {
     QSharedPointer<ListItem> item;
 
@@ -272,16 +296,16 @@ ListParser::ListProcessState ListParser::processList(Line &currentLine,
                &delim);
     const auto hr = isHorizontalLine(currentLine);
 
-    if (m_lastItemIsEmpty && !emptyLine && !list) {
+    if (m_d->m_lastItemIsEmpty && !emptyLine && !list) {
         if (currentLine.column() < ctx.firstChildIndent() + 1) {
             return {BlockState::Stop, item, false};
         } else {
-            m_lastItemIsEmpty = false;
+            m_d->m_lastItemIsEmpty = false;
         }
-    } else if (m_lastItemIsEmpty && emptyLine) {
+    } else if (m_d->m_lastItemIsEmpty && emptyLine) {
         ctx.clearChildIndents(ctx.lastChildIndent(), false);
 
-        m_lastItemIsEmpty = false;
+        m_d->m_lastItemIsEmpty = false;
     }
 
     auto formedListItem = false;
@@ -312,7 +336,7 @@ ListParser::ListProcessState ListParser::processList(Line &currentLine,
 
                 bool space;
 
-                if (isFormedList(currentLine, m_lastItemIsEmpty, space)) {
+                if (isFormedList(currentLine, m_d->m_lastItemIsEmpty, space)) {
                     ctx.setFirstLineNumber(currentLine.lineNumber());
                     formedListItem = true;
 
@@ -325,7 +349,7 @@ ListParser::ListProcessState ListParser::processList(Line &currentLine,
                     skipSpaces(currentLine);
 
                     const auto column =
-                        (currentLine.column() - c > 4 ? c : (m_lastItemIsEmpty ? c : currentLine.column() - 1))
+                        (currentLine.column() - c > 4 ? c : (m_d->m_lastItemIsEmpty ? c : currentLine.column() - 1))
                         + (space ? 0 : 1);
 
                     if (column == c) {
@@ -443,8 +467,8 @@ BlockState ListParser::continueCheck(Line &currentLine,
 void ListParser::setLastListItem(Context &ctx)
 {
     if (!ctx.lists().isEmpty() && !ctx.lists().back()->items().isEmpty()) {
-        m_lastListItem = ctx.lists().back()->items().back().staticCast<ListItem>();
-        ctx.setItem(m_lastListItem.get());
+        m_d->m_lastListItem = ctx.lists().back()->items().back().staticCast<ListItem>();
+        ctx.setItem(m_d->m_lastListItem.get());
     }
 }
 
@@ -459,19 +483,19 @@ BlockState ListParser::process(Line &currentLine,
 {
     skipSpaces(currentLine);
 
-    if (!m_list) {
+    if (!m_d->m_list) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
             return BlockState::NotStartedYet;
         }
 
-        m_list = QSharedPointer<List>::create();
-        m_list->setStartColumn(currentLine.position());
-        m_list->setStartLine(currentLine.lineNumber());
-        m_list->setLooseness(ListLooseness::Tight);
-        parent->appendItem(m_list);
-        ctx.lists().append(m_list);
+        m_d->m_list = QSharedPointer<List>::create();
+        m_d->m_list->setStartColumn(currentLine.position());
+        m_d->m_list->setStartLine(currentLine.lineNumber());
+        m_d->m_list->setLooseness(ListLooseness::Tight);
+        parent->appendItem(m_d->m_list);
+        ctx.lists().append(m_d->m_list);
     }
 
     const auto emptyLine = isEmptyLine(currentLine);
@@ -509,7 +533,7 @@ BlockState ListParser::process(Line &currentLine,
                     if (ctx.wasNotProcessedEver() && ctx.parent() && ctx.parent()->block() && ctx.parent()->item()) {
                         static_cast<Block *>(ctx.parent()->item())->appendItem(list);
                     } else {
-                        m_lastListItem->appendItem(list);
+                        m_d->m_lastListItem->appendItem(list);
                     }
                     ctx.lists().append(list);
                 } else if (state.m_makeNewList) {
@@ -553,13 +577,13 @@ BlockState ListParser::process(Line &currentLine,
                         currentLine.nextChar();
 
                         if (currentLine.currentChar() == s_rightSquareBracketChar) {
-                            m_lastListItem->setTaskList();
-                            m_lastListItem->setTaskDelim({startTaskDelimPos,
-                                                          currentLine.lineNumber(),
-                                                          currentLine.position(),
-                                                          currentLine.lineNumber()});
-                            m_lastListItem->setChecked(checked);
-                            m_lastListItem->setEndColumn(currentLine.position());
+                            m_d->m_lastListItem->setTaskList();
+                            m_d->m_lastListItem->setTaskDelim({startTaskDelimPos,
+                                                               currentLine.lineNumber(),
+                                                               currentLine.position(),
+                                                               currentLine.lineNumber()});
+                            m_d->m_lastListItem->setChecked(checked);
+                            m_d->m_lastListItem->setEndColumn(currentLine.position());
 
                             currentLine.nextChar();
 
@@ -604,8 +628,8 @@ BlockState ListParser::process(Line &currentLine,
         const auto prevNestingLevel =
             (!ctx.children().isEmpty() && ctx.children().front().block() ? ctx.children().front().nestingLevel() : -1);
 
-        m_lastBlockState =
-            BlockParser::process(currentLine, stream, doc, m_lastListItem, ctx, path, fileName, linksToParse);
+        m_d->m_lastBlockState =
+            BlockParser::process(currentLine, stream, doc, m_d->m_lastListItem, ctx, path, fileName, linksToParse);
 
         const auto currNestingLevel =
             (!ctx.children().isEmpty() && ctx.children().front().block() ? ctx.children().front().nestingLevel()
@@ -613,7 +637,7 @@ BlockState ListParser::process(Line &currentLine,
 
         const auto nestingLevel = std::min(prevNestingLevel, currNestingLevel);
 
-        if ((m_lastBlockState == BlockState::Stop || m_lastBlockState == BlockState::NotStartedYet)
+        if ((m_d->m_lastBlockState == BlockState::Stop || m_d->m_lastBlockState == BlockState::NotStartedYet)
             && emptyLine
             && prevNestingLevel > -1
             && nestingLevel < ctx.lists().size()
@@ -629,7 +653,7 @@ BlockState ListParser::process(Line &currentLine,
 
 void ListParser::reset(Context &ctx)
 {
-    m_lastItemIsEmpty = false;
+    m_d->m_lastItemIsEmpty = false;
     auto *parent = ctx.parent();
     auto clearRootList = true;
 
@@ -643,8 +667,8 @@ void ListParser::reset(Context &ctx)
     }
 
     if (clearRootList) {
-        m_list.reset();
-        m_lastListItem.reset();
+        m_d->m_list.reset();
+        m_d->m_lastListItem.reset();
     }
 
     BlockParser::reset(ctx);
@@ -655,10 +679,10 @@ void ListParser::reset(Context &ctx)
 
 void ListParser::resetOnAllContexts()
 {
-    m_list.reset();
-    m_lastListItem.reset();
-    m_lastItemIsEmpty = false;
-    m_lastBlockState = BlockState::None;
+    m_d->m_list.reset();
+    m_d->m_lastListItem.reset();
+    m_d->m_lastItemIsEmpty = false;
+    m_d->m_lastBlockState = BlockState::None;
 }
 
 bool ListParser::mayBreakParagraph(Line &line,
@@ -690,7 +714,7 @@ bool ListParser::mayBreakParagraph(Line &line,
 
 QSharedPointer<Block> ListParser::currentBlock(const Context &) const
 {
-    return m_lastListItem;
+    return m_d->m_lastListItem;
 }
 
 } /* namespace MD */

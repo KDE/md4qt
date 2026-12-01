@@ -11,8 +11,24 @@
 namespace MD
 {
 
+class FencedCodeParserPrivate
+{
+public:
+    WithPosition m_startDelim;
+    QChar m_startChar;
+    QSharedPointer<Code> m_code;
+    QSharedPointer<Paragraph> m_mathParagraph;
+    QSharedPointer<Math> m_math;
+    qsizetype m_emptyColumn;
+    qsizetype m_emptyColumnLine;
+    qsizetype m_openCount = 0;
+    qsizetype m_emptyLinesCount = 0;
+    qsizetype m_startColumn = 0;
+};
+
 FencedCodeParser::FencedCodeParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new FencedCodeParserPrivate)
 {
 }
 
@@ -136,7 +152,7 @@ BlockState FencedCodeParser::check(Line &currentLine,
     const auto start = currentLine.column();
 
     if (ctx.isInIndent(currentLine.column())) {
-        const auto fenced = isCodeFences(currentLine, m_openCount, m_startChar, false);
+        const auto fenced = isCodeFences(currentLine, m_d->m_openCount, m_d->m_startChar, false);
 
         if (fenced) {
             if (checkWithoutProcessing) {
@@ -174,8 +190,8 @@ BlockState FencedCodeParser::continueCheck(Line &currentLine,
         QChar fc;
         if (ctx.isInIndent(currentLine.column())
             && isCodeFences(currentLine, closeCount, fc, true)
-            && fc == m_startChar
-            && closeCount >= m_openCount) {
+            && fc == m_d->m_startChar
+            && closeCount >= m_d->m_openCount) {
             currentLine.skip();
 
             ctx.setNotFinished(false);
@@ -212,7 +228,7 @@ BlockState FencedCodeParser::process(Line &currentLine,
 {
     currentLine.saveState();
 
-    if (m_startDelim.isNullPositions()) {
+    if (m_d->m_startDelim.isNullPositions()) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
@@ -229,58 +245,58 @@ BlockState FencedCodeParser::process(Line &currentLine,
         const auto pStartPos = currentLine.position();
         ctx.appendChildIndent(pStartPos);
 
-        m_code = QSharedPointer<Code>::create(QString(), true, false);
-        m_code->setFensedCodeSymbol(currentLine.currentChar() == s_tildeChar ? FensedCodeSymbol::Tilde
-                                                                             : FensedCodeSymbol::Backtick);
-        ctx.setItem(m_code.get());
+        m_d->m_code = QSharedPointer<Code>::create(QString(), true, false);
+        m_d->m_code->setFensedCodeSymbol(currentLine.currentChar() == s_tildeChar ? FensedCodeSymbol::Tilde
+                                                                                  : FensedCodeSymbol::Backtick);
+        ctx.setItem(m_d->m_code.get());
 
         if (stream.atEnd()) {
-            m_code->setStartColumn(currentLine.length());
-            m_code->setStartLine(currentLine.lineNumber());
-            m_code->setEndColumn(currentLine.length());
-            m_code->setEndLine(currentLine.lineNumber());
+            m_d->m_code->setStartColumn(currentLine.length());
+            m_d->m_code->setStartLine(currentLine.lineNumber());
+            m_d->m_code->setEndColumn(currentLine.length());
+            m_d->m_code->setEndLine(currentLine.lineNumber());
         }
 
-        m_startChar = currentLine.currentChar();
-        m_startColumn = currentLine.column();
+        m_d->m_startChar = currentLine.currentChar();
+        m_d->m_startColumn = currentLine.column();
 
-        parseStartOfCode(currentLine, &syntax, &m_startDelim, &syntaxPos);
+        parseStartOfCode(currentLine, &syntax, &m_d->m_startDelim, &syntaxPos);
 
-        m_openCount = m_startDelim.endColumn() - m_startDelim.startColumn() + 1;
+        m_d->m_openCount = m_d->m_startDelim.endColumn() - m_d->m_startDelim.startColumn() + 1;
 
-        m_emptyColumn = currentLine.length();
-        m_emptyColumnLine = currentLine.lineNumber();
+        m_d->m_emptyColumn = currentLine.length();
+        m_d->m_emptyColumnLine = currentLine.lineNumber();
 
         if (syntax.toLower() == s_mathString) {
-            m_code.reset();
+            m_d->m_code.reset();
 
-            m_mathParagraph = QSharedPointer<Paragraph>::create();
-            m_mathParagraph->setStartColumn(pStartPos);
-            m_mathParagraph->setStartLine(currentLine.lineNumber());
+            m_d->m_mathParagraph = QSharedPointer<Paragraph>::create();
+            m_d->m_mathParagraph->setStartColumn(pStartPos);
+            m_d->m_mathParagraph->setStartLine(currentLine.lineNumber());
 
-            m_math = QSharedPointer<Math>::create();
+            m_d->m_math = QSharedPointer<Math>::create();
 
-            m_math->setInline(false);
-            m_math->setStartDelim(m_startDelim);
-            m_math->setSyntaxPos(syntaxPos);
-            m_math->setFensedCode(true);
+            m_d->m_math->setInline(false);
+            m_d->m_math->setStartDelim(m_d->m_startDelim);
+            m_d->m_math->setSyntaxPos(syntaxPos);
+            m_d->m_math->setFensedCode(true);
 
             if (stream.atEnd()) {
-                m_math->setStartColumn(m_emptyColumn);
-                m_math->setStartLine(m_emptyColumnLine);
-                m_math->setEndColumn(m_emptyColumn);
-                m_math->setEndLine(m_emptyColumnLine);
+                m_d->m_math->setStartColumn(m_d->m_emptyColumn);
+                m_d->m_math->setStartLine(m_d->m_emptyColumnLine);
+                m_d->m_math->setEndColumn(m_d->m_emptyColumn);
+                m_d->m_math->setEndLine(m_d->m_emptyColumnLine);
             }
 
-            m_mathParagraph->appendItem(m_math);
+            m_d->m_mathParagraph->appendItem(m_d->m_math);
 
-            parent->appendItem(m_mathParagraph);
+            parent->appendItem(m_d->m_mathParagraph);
         } else {
-            m_code->setStartDelim(m_startDelim);
-            m_code->setSyntax(syntax);
-            m_code->setSyntaxPos(syntaxPos);
+            m_d->m_code->setStartDelim(m_d->m_startDelim);
+            m_d->m_code->setSyntax(syntax);
+            m_d->m_code->setSyntaxPos(syntaxPos);
 
-            parent->appendItem(m_code);
+            parent->appendItem(m_d->m_code);
         }
 
         currentLine.skip();
@@ -289,7 +305,7 @@ BlockState FencedCodeParser::process(Line &currentLine,
     } else {
         while (currentLine.currentChar().isSpace()
                && currentLine.position() < currentLine.length()
-               && currentLine.column() < std::max(m_startColumn, indentFromColumn(ctx.indentColumn()))) {
+               && currentLine.column() < std::max(m_d->m_startColumn, indentFromColumn(ctx.indentColumn()))) {
             currentLine.nextChar();
         }
 
@@ -307,33 +323,33 @@ BlockState FencedCodeParser::process(Line &currentLine,
 
             if (isCodeFences(currentLine, closeCount, fc, true)
                 && ctx.isInIndent(startPos)
-                && fc == m_startChar
-                && closeCount >= m_openCount) {
-                if (m_code) {
-                    m_code->setEndDelim({currentLine.position(),
-                                         currentLine.lineNumber(),
-                                         currentLine.length() - 1,
-                                         currentLine.lineNumber()});
+                && fc == m_d->m_startChar
+                && closeCount >= m_d->m_openCount) {
+                if (m_d->m_code) {
+                    m_d->m_code->setEndDelim({currentLine.position(),
+                                              currentLine.lineNumber(),
+                                              currentLine.length() - 1,
+                                              currentLine.lineNumber()});
 
-                    if (m_code->text().isEmpty()) {
-                        m_code->setStartColumn(m_emptyColumn);
-                        m_code->setStartLine(m_emptyColumnLine);
-                        m_code->setEndColumn(m_emptyColumn);
-                        m_code->setEndLine(m_emptyColumnLine);
+                    if (m_d->m_code->text().isEmpty()) {
+                        m_d->m_code->setStartColumn(m_d->m_emptyColumn);
+                        m_d->m_code->setStartLine(m_d->m_emptyColumnLine);
+                        m_d->m_code->setEndColumn(m_d->m_emptyColumn);
+                        m_d->m_code->setEndLine(m_d->m_emptyColumnLine);
                     }
-                } else if (m_math) {
-                    m_mathParagraph->setEndColumn(currentLine.length() - 1);
-                    m_mathParagraph->setEndLine(currentLine.lineNumber());
-                    m_math->setEndDelim({currentLine.position(),
-                                         currentLine.lineNumber(),
-                                         currentLine.length() - 1,
-                                         currentLine.lineNumber()});
+                } else if (m_d->m_math) {
+                    m_d->m_mathParagraph->setEndColumn(currentLine.length() - 1);
+                    m_d->m_mathParagraph->setEndLine(currentLine.lineNumber());
+                    m_d->m_math->setEndDelim({currentLine.position(),
+                                              currentLine.lineNumber(),
+                                              currentLine.length() - 1,
+                                              currentLine.lineNumber()});
 
-                    if (m_math->text().isEmpty()) {
-                        m_math->setStartColumn(m_emptyColumn);
-                        m_math->setStartLine(m_emptyColumnLine);
-                        m_math->setEndColumn(m_emptyColumn);
-                        m_math->setEndLine(m_emptyColumnLine);
+                    if (m_d->m_math->text().isEmpty()) {
+                        m_d->m_math->setStartColumn(m_d->m_emptyColumn);
+                        m_d->m_math->setStartLine(m_d->m_emptyColumnLine);
+                        m_d->m_math->setEndColumn(m_d->m_emptyColumn);
+                        m_d->m_math->setEndLine(m_d->m_emptyColumnLine);
                     }
                 }
 
@@ -343,59 +359,60 @@ BlockState FencedCodeParser::process(Line &currentLine,
 
                 return BlockState::Stop;
             } else {
-                if (m_math) {
-                    if (!m_math->text().isEmpty()) {
-                        m_math->setText(m_math->text() + s_newLineChar);
+                if (m_d->m_math) {
+                    if (!m_d->m_math->text().isEmpty()) {
+                        m_d->m_math->setText(m_d->m_math->text() + s_newLineChar);
                     }
 
-                    m_math->setText(
-                        m_math->text()
-                        + QString(spacesCount(currentLine.column(),
-                                              std::max(ctx.indentColumn() ? ctx.indentColumn() + 1 : 0, m_startColumn)),
-                                  s_spaceChar)
-                        + currentLine.slicedCopy(currentLine.position()));
+                    m_d->m_math->setText(m_d->m_math->text()
+                                         + QString(spacesCount(currentLine.column(),
+                                                               std::max(ctx.indentColumn() ? ctx.indentColumn() + 1 : 0,
+                                                                        m_d->m_startColumn)),
+                                                   s_spaceChar)
+                                         + currentLine.slicedCopy(currentLine.position()));
 
-                    if (m_math->isNullPositions()) {
-                        m_math->setStartColumn(ctx.indentColumn());
-                        m_math->setStartLine(currentLine.lineNumber());
-                        m_math->setEndColumn(currentLine.length() - 1);
-                        m_math->setEndLine(currentLine.lineNumber());
+                    if (m_d->m_math->isNullPositions()) {
+                        m_d->m_math->setStartColumn(ctx.indentColumn());
+                        m_d->m_math->setStartLine(currentLine.lineNumber());
+                        m_d->m_math->setEndColumn(currentLine.length() - 1);
+                        m_d->m_math->setEndLine(currentLine.lineNumber());
                     } else {
-                        m_math->setEndColumn(currentLine.length() - 1);
-                        m_math->setEndLine(currentLine.lineNumber());
+                        m_d->m_math->setEndColumn(currentLine.length() - 1);
+                        m_d->m_math->setEndLine(currentLine.lineNumber());
                     }
                 } else {
-                    if (m_code->isNullPositions()) {
-                        m_code->setStartColumn(currentLine.position() - (currentLine.column() > m_startColumn ? 1 : 0));
-                        m_code->setStartLine(currentLine.lineNumber());
+                    if (m_d->m_code->isNullPositions()) {
+                        m_d->m_code->setStartColumn(currentLine.position()
+                                                    - (currentLine.column() > m_d->m_startColumn ? 1 : 0));
+                        m_d->m_code->setStartLine(currentLine.lineNumber());
                     }
 
-                    QString data =
-                        QString(spacesCount(currentLine.column(),
-                                            std::max(ctx.indentColumn() ? ctx.indentColumn() + 1 : 0, m_startColumn)),
-                                s_spaceChar)
+                    QString data = QString(spacesCount(currentLine.column(),
+                                                       std::max(ctx.indentColumn() ? ctx.indentColumn() + 1 : 0,
+                                                                m_d->m_startColumn)),
+                                           s_spaceChar)
                         + currentLine.slicedCopy(currentLine.position());
 
-                    m_code->setEndColumn(currentLine.length()
-                                             ? (currentLine.position() < currentLine.length() ? currentLine.length() - 1
-                                                                                              : currentLine.position())
-                                             : 0);
-                    m_code->setEndLine(currentLine.lineNumber());
+                    m_d->m_code->setEndColumn(currentLine.length() ? (currentLine.position() < currentLine.length()
+                                                                          ? currentLine.length() - 1
+                                                                          : currentLine.position())
+                                                                   : 0);
+                    m_d->m_code->setEndLine(currentLine.lineNumber());
 
                     if (!data.isEmpty()) {
-                        if (!m_code->text().isEmpty()) {
-                            m_code->setText(m_code->text() + s_newLineChar);
+                        if (!m_d->m_code->text().isEmpty()) {
+                            m_d->m_code->setText(m_d->m_code->text() + s_newLineChar);
                         }
 
-                        for (qsizetype i = 0; i < m_emptyLinesCount; ++i) {
+                        for (qsizetype i = 0; i < m_d->m_emptyLinesCount; ++i) {
                             data.prepend(s_newLineChar);
                         }
 
-                        m_emptyLinesCount = 0;
+                        m_d->m_emptyLinesCount = 0;
 
-                        m_code->setText(m_code->text() + data);
+                        m_d->m_code->setText(m_d->m_code->text() + data);
                     } else {
-                        ++m_emptyLinesCount;
+                        ++m_d->m_emptyLinesCount;
                     }
                 }
 
@@ -424,23 +441,23 @@ void FencedCodeParser::reset(Context &ctx)
 
 void FencedCodeParser::resetOnAllContexts()
 {
-    if (m_code && m_emptyLinesCount) {
+    if (m_d->m_code && m_d->m_emptyLinesCount) {
         QString data;
 
-        for (qsizetype i = (m_code->text().isEmpty() ? 1 : 0); i < m_emptyLinesCount; ++i) {
+        for (qsizetype i = (m_d->m_code->text().isEmpty() ? 1 : 0); i < m_d->m_emptyLinesCount; ++i) {
             data.append(s_newLineChar);
         }
 
-        m_code->setText(m_code->text() + data);
+        m_d->m_code->setText(m_d->m_code->text() + data);
     }
 
-    m_startChar = {};
-    m_code.reset();
-    m_math.reset();
-    m_mathParagraph.reset();
-    m_startDelim = {};
-    m_openCount = 0;
-    m_emptyLinesCount = 0;
+    m_d->m_startChar = {};
+    m_d->m_code.reset();
+    m_d->m_math.reset();
+    m_d->m_mathParagraph.reset();
+    m_d->m_startDelim = {};
+    m_d->m_openCount = 0;
+    m_d->m_emptyLinesCount = 0;
 }
 
 bool FencedCodeParser::mayBreakParagraph(Line &,
@@ -460,14 +477,14 @@ void FencedCodeParser::finish(Line &currentLine,
                               const QString &,
                               QStringList &)
 {
-    if (m_code && m_code->isNullPositions()) {
+    if (m_d->m_code && m_d->m_code->isNullPositions()) {
         const auto st = stream.currentState();
         const auto line = stream.moveTo(currentLine.lineNumber() - 1);
 
-        m_code->setStartColumn(line.length());
-        m_code->setStartLine(m_code->startDelim().startLine());
-        m_code->setEndColumn(line.length());
-        m_code->setEndLine(m_code->startLine());
+        m_d->m_code->setStartColumn(line.length());
+        m_d->m_code->setStartLine(m_d->m_code->startDelim().startLine());
+        m_d->m_code->setEndColumn(line.length());
+        m_d->m_code->setEndLine(m_d->m_code->startLine());
 
         stream.restoreState(&st);
     }

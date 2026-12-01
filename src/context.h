@@ -8,22 +8,24 @@
 
 // md4qt include.
 #include "doc.h"
+#include "md4qt_export.h"
 #include "text_stream.h"
-#include "utils.h"
-
-// Qt include.
-#include <QHash>
-#include <QQueue>
-#include <QSet>
 
 // C++ include.
-#include <algorithm>
-#include <utility>
+#include <memory>
+
+/*!
+ * \headerfile md4qt/context.h
+ * \inmodule md4qt
+ * \title Parsing Context
+ * \brief Implementation of parsing context.
+ */
 
 namespace MD
 {
 
 class BlockParser;
+class ContextPrivate;
 
 /*!
  * \class MD::Context
@@ -34,24 +36,26 @@ class BlockParser;
  *
  * Auxiliary class for parsing process.
  */
-class Context final
+class MD4QT_EXPORT Context final
 {
 public:
     explicit Context(Context *prnt = nullptr);
     ~Context();
 
+    Context &operator=(const Context &other);
+    Context(const Context &other);
+
+    Context(Context &&other) noexcept;
+    Context &operator=(Context &&other) noexcept;
+
     /*!
      * Returns parent contex.
      */
-    inline Context *parent() const
-    {
-        return m_parent;
-    }
+    Context *parent() const;
 
     /*!
      * \typealias MD::Context::Children
      * \inmodule md4qt
-     * \inheaderfile md4qt/context.h
      *
      * \brief Type of queue of children.
      */
@@ -60,7 +64,6 @@ public:
     /*!
      * \typealias MD::Context::ChildIndents
      * \inmodule md4qt
-     * \inheaderfile md4qt/context.h
      *
      * \brief Type of list of child indents.
      */
@@ -69,7 +72,6 @@ public:
     /*!
      * \typealias MD::Context::ChildLists
      * \inmodule md4qt
-     * \inheaderfile md4qt/context.h
      *
      * \brief Type of list of child lists.
      */
@@ -78,7 +80,6 @@ public:
     /*!
      * \typealias MD::Context::LineInfo
      * \inmodule md4qt
-     * \inheaderfile md4qt/context.h
      *
      * \brief Type hash of line informations.
      */
@@ -87,172 +88,110 @@ public:
     /*!
      * Returns block parser of this context.
      */
-    inline BlockParser *block() const
-    {
-        return m_block;
-    }
+    BlockParser *block() const;
 
     /*!
      * Set block parser.
      *
      * \a b Pointer to block.
      */
-    inline void setBlock(BlockParser *b)
-    {
-        m_block = b;
-    }
+    void setBlock(BlockParser *b);
 
     /*!
      * Push context.
      *
      * \a ctx Context.
      */
-    inline void pushChild(const Context &ctx)
-    {
-        m_children.enqueue(ctx);
-    }
+    void pushChild(const Context &ctx);
 
     /*!
      * Pop context.
      */
-    inline void popChild()
-    {
-        m_wasNotProcessedEver = false;
-
-        m_children.dequeue();
-    }
+    void popChild();
 
     /*!
      * Pop bottom context.
      */
-    inline void popBottomChild()
-    {
-        m_children.pop_back();
-    }
+    void popBottomChild();
 
     /*!
      * Returns top context.
      */
-    inline Context &topChild()
-    {
-        return m_children.head();
-    }
+    Context &topChild();
 
     /*!
      * Returns bottom context.
      */
-    inline Context &bottomChild()
-    {
-        return m_children.back();
-    }
+    Context &bottomChild();
 
     /*!
      * Returns context at the given position.
      *
      * \a pos Position in queue.
      */
-    inline Context &childAt(qsizetype pos)
-    {
-        return m_children[pos];
-    }
+    Context &childAt(qsizetype pos);
 
     /*!
      * Remove all children.
      */
-    inline void clearChildren()
-    {
-        m_children.clear();
-    }
+    void clearChildren();
 
     /*!
      * Returns child contexts.
      */
-    inline const Children &children() const
-    {
-        return m_children;
-    }
+    const Children &children() const;
 
     /*!
      * Return whether this context did not process one child ever.
      */
-    inline bool wasNotProcessedEver() const
-    {
-        return m_wasNotProcessedEver;
-    }
+    bool wasNotProcessedEver() const;
 
     /*!
      * Returns current indent column. Has a sense in lists, for example.
      */
-    inline qsizetype indentColumn() const
-    {
-        return (m_dontConsiderIndents ? 0 : m_indent);
-    }
+    qsizetype indentColumn() const;
 
     /*!
      * Set current indent column.
      *
      * \a i Indent.
      */
-    inline void setIndentColumn(qsizetype i)
-    {
-        m_indent = i;
-    }
+    void setIndentColumn(qsizetype i);
 
     /*!
      * Returns whether any child indent is set.
      */
-    inline bool hasChildIndents() const
-    {
-        return !m_childIndents.isEmpty();
-    }
+    bool hasChildIndents() const;
 
     /*!
      * Returns child indents.
      */
-    inline ChildIndents &childIndents()
-    {
-        return m_childIndents;
-    }
+    ChildIndents &childIndents();
 
     /*!
      * Returns child indents.
      */
-    inline const ChildIndents &childIndents() const
-    {
-        return m_childIndents;
-    }
+    const ChildIndents &childIndents() const;
 
     /*!
      * Returns indent column for the first children.
      */
-    inline qsizetype firstChildIndent() const
-    {
-        return (hasChildIndents() ? m_childIndents.front().first + indentFromColumn(indentColumn()) : indentColumn());
-    }
+    qsizetype firstChildIndent() const;
 
     /*!
      * Returns indent column for the last children.
      */
-    inline qsizetype lastChildIndent() const
-    {
-        return (hasChildIndents() ? m_childIndents.back().first + indentFromColumn(indentColumn()) : indentColumn());
-    }
+    qsizetype lastChildIndent() const;
 
     /*!
      * Returns max available indent, checking in children and all parents.
      */
-    inline qsizetype maxAvailableIndent() const
-    {
-        return std::max(lastChildIndent(), (parent() ? parent()->lastChildIndent() : 0));
-    }
+    qsizetype maxAvailableIndent() const;
 
     /*!
      * Returns indents nesting level.
      */
-    inline qsizetype indentsNestingLevel() const
-    {
-        return m_childIndents.size();
-    }
+    qsizetype indentsNestingLevel() const;
 
     /*!
      * Append indentColumn to child indents.
@@ -261,15 +200,8 @@ public:
      *
      * \a d Delimiter.
      */
-    inline void appendChildIndent(qsizetype i,
-                                  const QChar &d = QChar())
-    {
-        const auto ci = i - (i ? 1 : 0) - indentFromColumn(indentColumn());
-
-        m_childIndents.append(std::make_pair(ci, d));
-
-        updateParentContextForAllChildren();
-    }
+    void appendChildIndent(qsizetype i,
+                           const QChar &d = QChar());
 
     /*!
      * Remove all indents greater then given.
@@ -278,64 +210,32 @@ public:
      *
      * \a removeAdditional Means that list with first deletable indent should be deleted too.
      */
-    inline void clearChildIndents(qsizetype sc,
-                                  bool removeAdditional)
-    {
-        qsizetype count = 0;
-        m_childIndents.removeIf([&sc, &count, this](const auto &v) {
-            const auto will = v.first + indentFromColumn(this->indentColumn()) >= sc;
-
-            if (will) {
-                ++count;
-            }
-
-            return will;
-        });
-
-        if (!removeAdditional) {
-            --count;
-        }
-
-        if (count > 0 && !m_lists.isEmpty()) {
-            m_lists.remove(m_lists.size() - count, count);
-        }
-    }
+    void clearChildIndents(qsizetype sc,
+                           bool removeAdditional);
 
     /*!
      * Returns lists.
      */
-    ChildLists &lists()
-    {
-        return m_lists;
-    }
+    ChildLists &lists();
 
     /*!
      * Returns lists.
      */
-    const ChildLists &lists() const
-    {
-        return m_lists;
-    }
+    const ChildLists &lists() const;
 
     /*!
      * Returns whether most nested front child is lazy.
      *
      * \a lineNumber Line number.
      */
-    inline bool isLazyLine(qsizetype lineNumber) const
-    {
-        return (m_lazy.contains(lineNumber) ? true : (m_parent ? m_parent->isLazyLine(lineNumber) : false));
-    }
+    bool isLazyLine(qsizetype lineNumber) const;
 
     /*!
      * Mark line with the given line number as lazy.
      *
      * \a lineNumber Line number.
      */
-    inline void appendLazyInfo(qsizetype lineNumber)
-    {
-        m_lazy.insert(lineNumber);
-    }
+    void appendLazyInfo(qsizetype lineNumber);
 
     /*!
      * Apply settings for child context.
@@ -355,20 +255,14 @@ public:
     /*!
      * Return information about all lines.
      */
-    inline const LineInfo &lineInfo() const
-    {
-        return m_lines;
-    }
+    const LineInfo &lineInfo() const;
 
     /*!
      * Merge information about lines.
      *
      * \a other Line info.
      */
-    inline void mergeLineInfo(const LineInfo &other)
-    {
-        m_lines.insert(other);
-    }
+    void mergeLineInfo(const LineInfo &other);
 
     /*!
      * Add information about line of this block.
@@ -377,21 +271,15 @@ public:
      *
      * \a state State.
      */
-    inline void appendLineInfo(qsizetype lineNumber,
-                               const Line::State &state)
-    {
-        m_lines.insert(lineNumber, state);
-    }
+    void appendLineInfo(qsizetype lineNumber,
+                        const Line::State &state);
 
     /*!
      * Returns start position of this block on line.
      *
      * \a lineNumber Line number.
      */
-    inline Line::State startPos(qsizetype lineNumber) const
-    {
-        return m_lines.value(lineNumber, Line::State(-1, -1));
-    }
+    Line::State startPos(qsizetype lineNumber) const;
 
     /*!
      * Update start position of the line.
@@ -400,204 +288,120 @@ public:
      *
      * \a pos Position.
      */
-    inline void updateStartPos(qsizetype lineNumber,
-                               qsizetype pos)
-    {
-        if (m_lines.contains(lineNumber)) {
-            m_lines[lineNumber].m_pos = pos;
-        }
-    }
+    void updateStartPos(qsizetype lineNumber,
+                        qsizetype pos);
 
     /*!
      * Returns the number of the first line of the block.
      */
-    inline qsizetype firstLineNumber() const
-    {
-        return m_firstLineNumber;
-    }
+    qsizetype firstLineNumber() const;
 
     /*!
      * Set the number of the first line of the block.
      *
      * \a number Line number.
      */
-    inline void setFirstLineNumber(qsizetype number)
-    {
-        m_firstLineNumber = number;
-    }
+    void setFirstLineNumber(qsizetype number);
 
     /*!
      * Returns the number of the last line of the block.
      */
-    inline qsizetype lastLineNumber() const
-    {
-        return m_lastLineNumber;
-    }
+    qsizetype lastLineNumber() const;
 
     /*!
      * Set the number of the last line of the block.
      *
      * \a number Line number.
      */
-    inline void setLastLineNumber(qsizetype number)
-    {
-        m_lastLineNumber = number;
-    }
+    void setLastLineNumber(qsizetype number);
 
     /*!
      * Returns top parent context.
      */
-    inline Context &topContext()
-    {
-        if (m_parent && m_parent->block()) {
-            return m_parent->topContext();
-        } else {
-            return *this;
-        }
-    }
+    Context &topContext();
 
     /*!
      * Returns most nested child context.
      */
-    inline Context &mostNestedChild()
-    {
-        if (!m_children.isEmpty() && m_children.back().block()) {
-            auto it = std::find_if(m_children.rbegin(), m_children.rend(), [](const auto &c) {
-                return (c.block() != nullptr);
-            });
-
-            if (it != m_children.rend()) {
-                return it->mostNestedChild();
-            }
-        }
-
-        return *this;
-    }
+    Context &mostNestedChild();
 
     /*!
      * Returns list delimiter for the given indent.
      *
      * \a indent Indent.
      */
-    inline QChar listDelim(qsizetype indent) const
-    {
-        qsizetype idx = -1;
-
-        for (qsizetype i = 0; i < m_childIndents.size(); ++i) {
-            if (indentFromColumn(m_childIndents[i].first + indentFromColumn(indentColumn())) <= indent) {
-                idx = i;
-            }
-        };
-
-        return (idx != -1 && idx <= m_childIndents.size() - 2 ? m_childIndents[idx + 1].second
-                                                              : (idx == -1 ? m_listDelimiter : QChar()));
-    }
+    QChar listDelim(qsizetype indent) const;
 
     /*!
      * Set top list delimiter.
      *
      * \a d Delimiter.
      */
-    inline void setTopListDelim(QChar d)
-    {
-        m_listDelimiter = d;
-    }
+    void setTopListDelim(QChar d);
 
     /*!
      * Returns whether this context is not determined as finished. \sa MD::BlockState::Discard, MD::BlockquoteParser,
      * MD::TableParser.
      */
-    inline bool isNotFinished() const
-    {
-        return m_isNotFinished;
-    }
+    bool isNotFinished() const;
 
     /*!
      * Set not yet finished flag.
      *
      * \a on State flag.
      */
-    inline void setNotFinished(bool on = true)
-    {
-        m_isNotFinished = on;
-    }
+    void setNotFinished(bool on = true);
 
     /*!
      * Returns whether this context should be discarded. \sa MD::BlockState::Discard, MD::BlockquoteParser,
      * MD::TableParser.
      */
-    inline bool isDiscardForced() const
-    {
-        return m_isDiscardForced;
-    }
+    bool isDiscardForced() const;
 
     /*!
      * Set this context to be discarded.
      *
      * \a on State flag.
      */
-    inline void setDiscardForced(bool on = true)
-    {
-        m_isDiscardForced = on;
-    }
+    void setDiscardForced(bool on = true);
 
     /*!
      * Set to not consider indents in MD::Context::indentForCheck() method.
      *
      * \a on State flag.
      */
-    inline void setDontConsiderIndents(bool on = true)
-    {
-        m_dontConsiderIndents = on;
-    }
+    void setDontConsiderIndents(bool on = true);
 
     /*!
      * Returns actual at this time indent for MD::BlockParser::check() method.
      *
      * \a skipChildren Should child indents be considered?
      */
-    inline qsizetype indentColumnForCheck(bool skipChildren) const
-    {
-        return (m_dontConsiderIndents ? 0 : (skipChildren ? indentColumn() : lastChildIndent()));
-    }
+    qsizetype indentColumnForCheck(bool skipChildren) const;
 
     /*!
      * Returns whether the given column is in range.
      *
      * \a column Column.
      */
-    inline bool isInIndent(qsizetype column) const
-    {
-        return (column - indentColumnForCheck(false) < 4
-                && (column < indentFromColumn(indentColumn()) + 4
-                    || (hasChildIndents() ? column > firstChildIndent() : false)));
-    }
+    bool isInIndent(qsizetype column) const;
 
     /*!
      * Returns item in the document for this context.
      */
-    inline Item *item() const
-    {
-        return m_item;
-    }
+    Item *item() const;
 
     /*!
      * Set item in the document for this context.
      *
      * \a i Item.
      */
-    inline void setItem(Item *i)
-    {
-        m_item = i;
-    }
+    void setItem(Item *i);
 
     /*!
      * Returns nesting level of the context (used in lists parsing).
      */
-    inline int nestingLevel() const
-    {
-        return m_nestingLelel;
-    }
+    int nestingLevel() const;
 
     /*!
      * Set nesting level of the context (used in lists parsing).
@@ -606,23 +410,8 @@ public:
      *
      * \a updateSerialNumber Should the serial number be updated?
      */
-    inline void setNestingLevel(int l,
-                                bool updateSerialNumber = false)
-    {
-        if (updateSerialNumber) {
-            if (parent()) {
-                for (auto it = parent()->children().crbegin(), last = parent()->children().crend(); it != last; ++it) {
-                    if (it->nestingLevel() == l) {
-                        setSerialNumber(it->serialNumber());
-
-                        break;
-                    }
-                }
-            }
-        }
-
-        m_nestingLelel = l;
-    }
+    void setNestingLevel(int l,
+                         bool updateSerialNumber = false);
 
     /*!
      * Returns serial number of dummy parent context (used in lists).
@@ -633,10 +422,7 @@ public:
      * Every list item has its own unique serial number, and any context
      * that belongs to the list item has serial number of that list item.
      */
-    inline int serialNumber() const
-    {
-        return m_serialNumber;
-    }
+    int serialNumber() const;
 
     /*!
      * Set serial number of dummy parent context (used in lists).
@@ -645,30 +431,12 @@ public:
      *
      * \sa serialNumber()
      */
-    inline void setSerialNumber(int n)
-    {
-        m_serialNumber = n;
-    }
+    void setSerialNumber(int n);
 
 private:
-    qsizetype m_indent = 0;
-    qsizetype m_firstLineNumber = -1;
-    qsizetype m_lastLineNumber = -1;
-    int m_nestingLelel = 0;
-    int m_serialNumber = 0;
-    Children m_children;
-    ChildLists m_lists;
-    ChildIndents m_childIndents;
-    LineInfo m_lines;
-    QSet<qsizetype> m_lazy;
-    Context *m_parent = nullptr;
-    BlockParser *m_block = nullptr;
-    Item *m_item = nullptr;
-    QChar m_listDelimiter;
-    bool m_isNotFinished = false;
-    bool m_isDiscardForced = false;
-    bool m_dontConsiderIndents = false;
-    bool m_wasNotProcessedEver = true;
+    void updateChildrenParent();
+
+    std::unique_ptr<ContextPrivate> m_d;
 }; // class Context
 
 } /* namespace MD */

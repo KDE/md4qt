@@ -71,9 +71,9 @@ int main()
 
 | Markdown library | Result *(approximate time of parsing `tests/manual/complex.md` document)* |
 | --- | --- |
-| [cmark-gfm](https://github.com/github/cmark-gfm) | ~0.22 ms |
-| `md4qt` | ~1.7 ms |
-| `md4qt` without `GitHub` auto-links extension | ~1.2 ms |
+| [cmark-gfm](https://github.com/github/cmark-gfm) | ~0.2 ms |
+| `md4qt` | ~3.1 ms |
+| `md4qt` without `GitHub` auto-links extension | ~2.7 ms |
 
 # Playground
 

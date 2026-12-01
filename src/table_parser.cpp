@@ -147,12 +147,80 @@ inline int isTableHeader(Line &line)
     }
 }
 
+class TableParserPrivate
+{
+public:
+    QSharedPointer<Table> m_table;
+    QSharedPointer<TableRow> m_row;
+    bool m_checkAlign = false;
+    int m_columnsCount = 0;
+};
+
 TableParser::TableParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new TableParserPrivate)
 {
 }
 
 TableParser::~TableParser() = default;
+
+void TableParser::processRow(Line &currentLine,
+                             std::function<void(Line)> func,
+                             bool addRow)
+{
+    m_d->m_table->setEndColumn(currentLine.length() - 1);
+    m_d->m_table->setEndLine(currentLine.lineNumber());
+    const auto startPos = currentLine.position();
+
+    if (currentLine.currentChar() == s_verticalLineChar) {
+        currentLine.nextChar();
+        skipSpaces(currentLine);
+    }
+
+    if (addRow) {
+        m_d->m_row = QSharedPointer<TableRow>::create();
+        m_d->m_row->setStartColumn(startPos);
+        m_d->m_row->setStartLine(currentLine.lineNumber());
+        m_d->m_row->setEndColumn(currentLine.length() - 1);
+        m_d->m_row->setEndLine(currentLine.lineNumber());
+        m_d->m_table->appendRow(m_d->m_row);
+    }
+
+    for (int i = 0; i < m_d->m_columnsCount; ++i) {
+        if (currentLine.position() < currentLine.length()) {
+            const auto st = currentLine.currentState();
+
+            ReverseSolidusHandler rs;
+            qsizetype spaces = 0;
+
+            while (currentLine.position() < currentLine.length()) {
+                if (rs.isNotEscaped(currentLine.currentChar())) {
+                    if (currentLine.currentChar() == s_verticalLineChar) {
+                        break;
+                    } else if (currentLine.currentChar().isSpace()) {
+                        ++spaces;
+                    } else {
+                        spaces = 0;
+                    }
+                } else {
+                    spaces = 0;
+                }
+
+                rs.next();
+                currentLine.nextChar();
+            }
+
+            auto line = currentLine.sliced(0, currentLine.position() - spaces);
+            line.restoreState(&st);
+
+            if (currentLine.currentChar() == s_verticalLineChar) {
+                currentLine.nextChar();
+            }
+
+            func(line);
+        }
+    }
+}
 
 BlockState TableParser::check(Line &currentLine,
                               TextStream &,
@@ -178,8 +246,8 @@ BlockState TableParser::check(Line &currentLine,
                 ctx.setFirstLineNumber(currentLine.lineNumber());
                 ctx.setNotFinished(true);
 
-                m_columnsCount = c;
-                m_checkAlign = true;
+                m_d->m_columnsCount = c;
+                m_d->m_checkAlign = true;
             }
 
             return BlockState::Continue;
@@ -207,12 +275,12 @@ BlockState TableParser::continueCheck(Line &currentLine,
     skipSpaces(currentLine);
 
     if (ctx.isInIndent(currentLine.column())) {
-        if (m_checkAlign) {
-            m_checkAlign = false;
+        if (m_d->m_checkAlign) {
+            m_d->m_checkAlign = false;
 
             const auto c = isTableAlignment(currentLine);
 
-            if (m_columnsCount && m_columnsCount == c) {
+            if (m_d->m_columnsCount && m_d->m_columnsCount == c) {
                 currentLine.skip();
                 ctx.setNotFinished(false);
 
@@ -237,7 +305,7 @@ BlockState TableParser::continueCheck(Line &currentLine,
 
     currentLine.restoreState();
 
-    if (m_checkAlign) {
+    if (m_d->m_checkAlign) {
         return BlockState::Discard;
     } else {
         return BlockState::Stop;
@@ -334,7 +402,7 @@ void TableParser::processCell(Line line,
 
     ParagraphParser::makeTextObjects(inlineContext, pStream, cell);
 
-    m_row->appendCell(cell);
+    m_d->m_row->appendCell(cell);
 }
 
 void TableParser::processAlignment(Line line)
@@ -357,8 +425,8 @@ void TableParser::processAlignment(Line line)
         right = true;
     }
 
-    m_table->setColumnAlignment(
-        m_table->columnsCount(),
+    m_d->m_table->setColumnAlignment(
+        m_d->m_table->columnsCount(),
         ((left && right) ? Table::AlignCenter : (right ? Table::AlignRight : Table::AlignLeft)));
 }
 
@@ -380,7 +448,7 @@ BlockState TableParser::process(Line &currentLine,
 
     skipSpaces(currentLine);
 
-    if (!m_table) {
+    if (!m_d->m_table) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
@@ -389,17 +457,17 @@ BlockState TableParser::process(Line &currentLine,
 
         skipSpaces(currentLine);
 
-        m_table = QSharedPointer<Table>::create();
-        m_table->setStartColumn(currentLine.position());
-        m_table->setStartLine(currentLine.lineNumber());
-        m_table->setEndColumn(currentLine.length() - 1);
-        m_table->setEndLine(currentLine.lineNumber());
-        ctx.setItem(m_table.get());
-        parent->appendItem(m_table);
+        m_d->m_table = QSharedPointer<Table>::create();
+        m_d->m_table->setStartColumn(currentLine.position());
+        m_d->m_table->setStartLine(currentLine.lineNumber());
+        m_d->m_table->setEndColumn(currentLine.length() - 1);
+        m_d->m_table->setEndLine(currentLine.lineNumber());
+        ctx.setItem(m_d->m_table.get());
+        parent->appendItem(m_d->m_table);
 
-        m_checkAlign = true;
+        m_d->m_checkAlign = true;
 
-        m_columnsCount = isTableHeader(currentLine);
+        m_d->m_columnsCount = isTableHeader(currentLine);
 
         processRow(currentLine,
                    std::bind(&TableParser::processCell,
@@ -412,10 +480,10 @@ BlockState TableParser::process(Line &currentLine,
                    true);
 
         return BlockState::Continue;
-    } else if (m_checkAlign) {
+    } else if (m_d->m_checkAlign) {
         skipSpaces(currentLine);
 
-        m_checkAlign = false;
+        m_d->m_checkAlign = false;
 
         processAlignments(currentLine);
 
@@ -454,10 +522,10 @@ void TableParser::reset(Context &ctx)
 
 void TableParser::resetOnAllContexts()
 {
-    m_checkAlign = false;
-    m_columnsCount = 0;
-    m_table.reset();
-    m_row.clear();
+    m_d->m_checkAlign = false;
+    m_d->m_columnsCount = 0;
+    m_d->m_table.reset();
+    m_d->m_row.clear();
 }
 
 bool TableParser::mayBreakParagraph(Line &line,

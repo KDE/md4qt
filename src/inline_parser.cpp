@@ -9,7 +9,14 @@
 namespace MD
 {
 
-InlineParser::InlineParser() = default;
+class InlineParserPrivate
+{
+};
+
+InlineParser::InlineParser()
+    : m_d(new InlineParserPrivate)
+{
+}
 
 InlineParser::~InlineParser() = default;
 

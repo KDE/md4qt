@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class FootnoteParserPrivate;
 
 /*!
  * \class MD::FootnoteParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * Footnote parser
  */
-class FootnoteParser : public BlockParser
+class MD4QT_EXPORT FootnoteParser : public BlockParser
 {
 public:
     explicit FootnoteParser(Parser *parser);
@@ -172,8 +178,9 @@ private:
                       QSharedPointer<Footnote> note);
 
 private:
-    bool m_wasEmptyLine = false;
-    QSharedPointer<Footnote> m_note;
+    Q_DISABLE_COPY(FootnoteParser)
+
+    QScopedPointer<FootnoteParserPrivate> m_d;
 }; // class FootnoteParser
 
 } /* namespace MD */

@@ -8,14 +8,27 @@
 
 // md4qt include.
 #include "doc.h"
+#include "md4qt_export.h"
 
 // Qt include.
 #include <QQueue>
+#include <QScopedPointer>
+
+// C++ include.
+#include <memory>
+
+/*!
+ * \headerfile md4qt/inline_context.h
+ * \inmodule md4qt
+ * \title Inline Context Utilities
+ * \brief Inline context utilities.
+ */
 
 namespace MD
 {
 
 class InlineParser;
+class InlineContextPrivate;
 
 /*!
  * \class MD::InlineContext
@@ -26,11 +39,13 @@ class InlineParser;
  *
  * Auxiliary class for inlines parsing process.
  */
-class InlineContext final
+class MD4QT_EXPORT InlineContext final
 {
 public:
     InlineContext();
     ~InlineContext();
+
+    struct DelimiterPrivate;
 
     /*!
      * \class MD::InlineContext::Delimiter
@@ -41,37 +56,67 @@ public:
      *
      * Delimiter description.
      */
-    struct Delimiter {
+    struct MD4QT_EXPORT Delimiter {
+        Delimiter();
+        ~Delimiter();
+
+        Delimiter(qsizetype pos,
+                  qsizetype line,
+                  bool leftFlanking,
+                  bool rightFlanking,
+                  InlineParser *parser);
+
+        Delimiter(const Delimiter &other);
+        Delimiter &operator=(const Delimiter &other);
+
+        Delimiter(Delimiter &&other) noexcept;
+        Delimiter &operator=(Delimiter &&other) noexcept;
+
         /*!
-         * Position.
+         * Returns position.
          */
-        qsizetype m_pos = -1;
+        qsizetype pos() const;
         /*!
-         * Line number.
+         * Returns position.
          */
-        qsizetype m_line = -1;
+        qsizetype &pos();
         /*!
-         * Is left flanking?
-         *
-         * \note Used in emphasises parsing only.
+         * Returns line number.
          */
-        bool m_leftFlanking = false;
+        qsizetype line() const;
         /*!
-         * Is right flanking?
-         *
-         * \note Used in emphasises parsing only.
+         * Returns line number.
          */
-        bool m_rightFlanking = false;
+        qsizetype &line();
         /*!
-         * Parser that produced this delimiter.
+         * Returns is left flanking?
          */
-        InlineParser *m_parser = nullptr;
+        bool leftFlanking() const;
+        /*!
+         * Returns is left flanking?
+         */
+        bool &leftFlanking();
+        /*!
+         * Returns is right flanking?
+         */
+        bool rightFlanking() const;
+        /*!
+         * Returns is right flanking?
+         */
+        bool &rightFlanking();
+        /*!
+         * Returns parser that produced this delimiter.
+         */
+        InlineParser *parser() const;
+
+    private:
+        std::unique_ptr<DelimiterPrivate> m_d;
     }; // struct Emphasis
 
     /*!
      * \typealias MD::InlineContext::DelimiterQueue
      * \inmodule md4qt
-     * \inheaderfile md4qt/inline_context.h
+     * \relates md4qt/inline_context.h
      *
      * \brief Type of queue of delimiters.
      */
@@ -80,31 +125,34 @@ public:
     /*!
      * Returns delimiters queue.
      */
-    inline DelimiterQueue &delims()
-    {
-        return m_delims;
-    }
+    DelimiterQueue &delims();
+    /*!
+     * Returns delimiters queue.
+     */
+    const DelimiterQueue &delims() const;
 
     /*!
      * Returns parsed all opening styles.
      */
-    inline ItemWithOpts::Styles &openStyles()
-    {
-        return m_openStyles;
-    }
+    ItemWithOpts::Styles &openStyles();
+    /*!
+     * Returns parsed all opening styles.
+     */
+    const ItemWithOpts::Styles &openStyles() const;
 
     /*!
      * Returns parsed all closing styles.
      */
-    inline ItemWithOpts::Styles &closeStyles()
-    {
-        return m_closeStyles;
-    }
+    ItemWithOpts::Styles &closeStyles();
+    /*!
+     * Returns parsed all closing styles.
+     */
+    const ItemWithOpts::Styles &closeStyles() const;
 
     /*!
      * \typealias MD::InlineContext::InlinesList
      * \inmodule md4qt
-     * \inheaderfile md4qt/inline_context.h
+     * \relates md4qt/inline_context.h
      *
      * \brief Type of list of parsed inlines.
      */
@@ -113,16 +161,16 @@ public:
     /*!
      * Returns list of parsed inlines.
      */
-    inline InlinesList &inlines()
-    {
-        return m_inlines;
-    }
+    InlinesList &inlines();
+    /*!
+     * Returns list of parsed inlines.
+     */
+    const InlinesList &inlines() const;
 
 private:
-    DelimiterQueue m_delims;
-    InlinesList m_inlines;
-    ItemWithOpts::Styles m_openStyles;
-    ItemWithOpts::Styles m_closeStyles;
+    Q_DISABLE_COPY(InlineContext)
+
+    QScopedPointer<InlineContextPrivate> m_d;
 }; // class InlineContext
 
 } /* namespace MD */

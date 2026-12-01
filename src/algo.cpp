@@ -16,12 +16,77 @@ namespace details
 // AlgoVisitor
 //
 
+class AlgoVisitorPrivate
+{
+public:
+    AlgoVisitorPrivate(unsigned int mnl,
+                       const QVector<ItemType> &t,
+                       ItemFunctor f)
+        : m_maxNestingLevel(mnl)
+        , m_types(t)
+        , m_func(f)
+    {
+    }
+
+    /*
+     * Current nesting level, increments/decrements during walking through te document.
+     */
+    unsigned int m_currentNestingLevel = 0;
+    /*
+     * Maximum allowed nesting level.
+     */
+    unsigned int m_maxNestingLevel = 0;
+    /*
+     * List of types that should be processed.
+     */
+    const QVector<ItemType> &m_types;
+    /*
+     * Functor that will be invoked if all circumstances will be observed.
+     */
+    ItemFunctor m_func = {};
+};
+
+unsigned int &AlgoVisitor::currentNestingLevel()
+{
+    return m_d->m_currentNestingLevel;
+}
+
+unsigned int AlgoVisitor::currentNestingLevel() const
+{
+    return m_d->m_currentNestingLevel;
+}
+
+unsigned int &AlgoVisitor::maxNestingLevel()
+{
+    return m_d->m_maxNestingLevel;
+}
+
+unsigned int AlgoVisitor::maxNestingLevel() const
+{
+    return m_d->m_maxNestingLevel;
+}
+
+const QVector<ItemType> &AlgoVisitor::types() const
+{
+    return m_d->m_types;
+}
+
+ItemFunctor &AlgoVisitor::func()
+{
+    return m_d->m_func;
+}
+
+const ItemFunctor &AlgoVisitor::func() const
+{
+    return m_d->m_func;
+}
+
 AlgoVisitor::AlgoVisitor(unsigned int mnl,
                          const QVector<ItemType> &t,
                          ItemFunctor f)
-    : m_maxNestingLevel(mnl)
-    , m_types(t)
-    , m_func(std::move(f))
+    : m_d(new AlgoVisitorPrivate(mnl,
+                                 t,
+                                 f))
 {
 }
 
@@ -40,37 +105,37 @@ void AlgoVisitor::onAddLineEnding()
 
 void AlgoVisitor::onUserDefined(Item *i)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(i->type())) {
-        m_func(i);
+        func()(i);
     }
 }
 
 void AlgoVisitor::onText(Text *t)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Text)) {
-        m_func(t);
+        func()(t);
     }
 }
 
 void AlgoVisitor::onMath(Math *m)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Math)) {
-        m_func(m);
+        func()(m);
     }
 }
 
 void AlgoVisitor::onLineBreak(LineBreak *l)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::LineBreak)) {
-        m_func(l);
+        func()(l);
     }
 }
 
@@ -80,10 +145,10 @@ void AlgoVisitor::onParagraph(Paragraph *p,
 {
     Q_UNUSED(skipOpeningWrap)
 
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Paragraph)) {
-        m_func(p);
+        func()(p);
     }
 
     if (inc.nextAllowed()) {
@@ -93,10 +158,10 @@ void AlgoVisitor::onParagraph(Paragraph *p,
 
 void AlgoVisitor::onHeading(Heading *h)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Heading)) {
-        m_func(h);
+        func()(h);
     }
 
     if (h->text() && !h->text()->isEmpty() && inc.nextAllowed()) {
@@ -106,28 +171,28 @@ void AlgoVisitor::onHeading(Heading *h)
 
 void AlgoVisitor::onCode(Code *c)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Code)) {
-        m_func(c);
+        func()(c);
     }
 }
 
 void AlgoVisitor::onInlineCode(Code *c)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Code)) {
-        m_func(c);
+        func()(c);
     }
 }
 
 void AlgoVisitor::onBlockquote(Blockquote *b)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Blockquote)) {
-        m_func(b);
+        func()(b);
     }
 
     if (inc.nextAllowed()) {
@@ -137,10 +202,10 @@ void AlgoVisitor::onBlockquote(Blockquote *b)
 
 void AlgoVisitor::onList(List *l)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::List)) {
-        m_func(l);
+        func()(l);
     }
 
     for (auto it = l->items().cbegin(), last = l->items().cend(); it != last; ++it) {
@@ -152,10 +217,10 @@ void AlgoVisitor::onList(List *l)
 
 void AlgoVisitor::onTable(Table *t)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Table)) {
-        m_func(t);
+        func()(t);
     }
 
     if (!t->isEmpty() && inc.nextAllowed()) {
@@ -187,37 +252,37 @@ void AlgoVisitor::onTable(Table *t)
 
 void AlgoVisitor::onAnchor(Anchor *a)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Anchor)) {
-        m_func(a);
+        func()(a);
     }
 }
 
 void AlgoVisitor::onRawHtml(RawHtml *h)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::RawHtml)) {
-        m_func(h);
+        func()(h);
     }
 }
 
 void AlgoVisitor::onHorizontalLine(HorizontalLine *l)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::HorizontalLine)) {
-        m_func(l);
+        func()(l);
     }
 }
 
 void AlgoVisitor::onLink(Link *l)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Link)) {
-        m_func(l);
+        func()(l);
     }
 
     if (inc.nextAllowed()) {
@@ -231,19 +296,19 @@ void AlgoVisitor::onLink(Link *l)
 
 void AlgoVisitor::onImage(Image *i)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Image)) {
-        m_func(i);
+        func()(i);
     }
 }
 
 void AlgoVisitor::onFootnoteRef(FootnoteRef *ref)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::FootnoteRef)) {
-        m_func(ref);
+        func()(ref);
     }
 }
 
@@ -255,10 +320,10 @@ void AlgoVisitor::onListItem(ListItem *i,
     Q_UNUSED(skipOpeningWrap)
     Q_UNUSED(looseness)
 
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::ListItem)) {
-        m_func(i);
+        func()(i);
     }
 
     if (inc.nextAllowed()) {
@@ -273,10 +338,10 @@ void AlgoVisitor::onTableCell(TableCell *c)
 
 void AlgoVisitor::onFootnote(Footnote *f)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::Footnote)) {
-        m_func(f);
+        func()(f);
     }
 
     if (inc.nextAllowed()) {
@@ -286,17 +351,17 @@ void AlgoVisitor::onFootnote(Footnote *f)
 
 void AlgoVisitor::onYamlHeader(YAMLHeader *h)
 {
-    IncrementNestingLevel inc(m_currentNestingLevel, m_maxNestingLevel, m_types);
+    IncrementNestingLevel inc(currentNestingLevel(), maxNestingLevel(), types());
 
     if (inc.allowed(ItemType::YamlHeader)) {
-        m_func(h);
+        func()(h);
     }
 }
 
 void AlgoVisitor::onFootnotes(QSharedPointer<Document> doc)
 {
     for (const auto &f : doc->footnotesMap()) {
-        this->onFootnote(f.m_footnote.get());
+        this->onFootnote(f.footnote().get());
     }
 }
 
@@ -304,30 +369,54 @@ void AlgoVisitor::onFootnotes(QSharedPointer<Document> doc)
 // AlgoVisitor::IncrementNestingLevel
 //
 
+struct AlgoVisitor::IncrementNestingLevelPrivate {
+    IncrementNestingLevelPrivate(unsigned int &l,
+                                 const unsigned int &m,
+                                 const QVector<ItemType> &t)
+        : m_level(l)
+        , m_maxNestingLevel(m)
+        , m_types(t)
+    {
+    }
+
+    /*
+     * Reference to nesting level.
+     */
+    unsigned int &m_level;
+    /*
+     * Maximum allowed nesting level.
+     */
+    const unsigned int &m_maxNestingLevel;
+    /*
+     * Reference to list of allowed types.
+     */
+    const QVector<ItemType> &m_types;
+};
+
 AlgoVisitor::IncrementNestingLevel::IncrementNestingLevel(unsigned int &l,
-                                                          unsigned int m,
+                                                          const unsigned int &m,
                                                           const QVector<ItemType> &t)
-    : m_level(l)
-    , m_maxNestingLevel(m)
-    , m_types(t)
+    : m_d(new IncrementNestingLevelPrivate(l,
+                                           m,
+                                           t))
 {
-    ++m_level;
+    ++m_d->m_level;
 }
 
 AlgoVisitor::IncrementNestingLevel::~IncrementNestingLevel()
 {
-    --m_level;
+    --m_d->m_level;
 }
 
 bool AlgoVisitor::IncrementNestingLevel::allowed(ItemType t) const
 {
-    return ((m_maxNestingLevel == 0 || m_level <= m_maxNestingLevel)
-            && std::find(m_types.cbegin(), m_types.cend(), t) != m_types.cend());
+    return ((m_d->m_maxNestingLevel == 0 || m_d->m_level <= m_d->m_maxNestingLevel)
+            && std::find(m_d->m_types.cbegin(), m_d->m_types.cend(), t) != m_d->m_types.cend());
 }
 
 bool AlgoVisitor::IncrementNestingLevel::nextAllowed() const
 {
-    return (m_maxNestingLevel == 0 || m_level + 1 <= m_maxNestingLevel);
+    return (m_d->m_maxNestingLevel == 0 || m_d->m_level + 1 <= m_d->m_maxNestingLevel);
 }
 
 } /* namespace details */

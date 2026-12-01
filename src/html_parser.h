@@ -8,9 +8,15 @@
 
 // md4qt include.
 #include "block_parser.h"
+#include "md4qt_export.h"
+
+// Qt include.
+#include <QScopedPointer>
 
 namespace MD
 {
+
+class HTMLParserPrivate;
 
 /*!
  * \class MD::HTMLParser
@@ -21,7 +27,7 @@ namespace MD
  *
  * HTML block parser.
  */
-class HTMLParser : public BlockParser
+class MD4QT_EXPORT HTMLParser : public BlockParser
 {
 public:
     explicit HTMLParser(Parser *parser);
@@ -153,8 +159,9 @@ public:
                            Context &ctx) const override;
 
 private:
-    int m_rule = -1;
-    QSharedPointer<RawHtml> m_html;
+    Q_DISABLE_COPY(HTMLParser)
+
+    QScopedPointer<HTMLParserPrivate> m_d;
 }; // class BlockParser
 
 } /* namespace MD */

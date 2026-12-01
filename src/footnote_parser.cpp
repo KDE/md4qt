@@ -9,6 +9,9 @@
 #include "reverse_solidus.h"
 #include "utils.h"
 
+// Qt include.
+#include <QQueue>
+
 namespace MD
 {
 
@@ -68,8 +71,16 @@ inline bool isFootnote(Line &line)
     return false;
 }
 
+class FootnoteParserPrivate
+{
+public:
+    bool m_wasEmptyLine = false;
+    QSharedPointer<Footnote> m_note;
+};
+
 FootnoteParser::FootnoteParser(Parser *parser)
     : BlockParser(parser)
+    , m_d(new FootnoteParserPrivate)
 {
 }
 
@@ -120,11 +131,11 @@ BlockState FootnoteParser::continueCheck(Line &currentLine,
     currentLine.saveState();
 
     if (isEmptyLine(currentLine)) {
-        m_wasEmptyLine = true;
+        m_d->m_wasEmptyLine = true;
 
         return BlockState::Continue;
     } else {
-        if (m_wasEmptyLine) {
+        if (m_d->m_wasEmptyLine) {
             ctx.childIndents().clear();
             ctx.appendChildIndent(4);
 
@@ -215,25 +226,25 @@ BlockState FootnoteParser::process(Line &currentLine,
 {
     currentLine.saveState();
 
-    if (!m_note) {
+    if (!m_d->m_note) {
         if (isEmptyLine(currentLine)) {
             currentLine.skip();
 
             return BlockState::NotStartedYet;
         }
 
-        m_note = QSharedPointer<Footnote>::create();
-        m_note->setStartColumn(currentLine.position());
-        m_note->setStartLine(currentLine.lineNumber());
-        m_note->setEndColumn(currentLine.length() - 1);
-        m_note->setEndLine(currentLine.lineNumber());
-        ctx.setItem(m_note.get());
+        m_d->m_note = QSharedPointer<Footnote>::create();
+        m_d->m_note->setStartColumn(currentLine.position());
+        m_d->m_note->setStartLine(currentLine.lineNumber());
+        m_d->m_note->setEndColumn(currentLine.length() - 1);
+        m_d->m_note->setEndLine(currentLine.lineNumber());
+        ctx.setItem(m_d->m_note.get());
 
-        processLabel(currentLine, doc, path, fileName, m_note);
+        processLabel(currentLine, doc, path, fileName, m_d->m_note);
 
         ctx.appendChildIndent(indentFromColumn(currentLine.column()));
 
-        BlockParser::process(currentLine, stream, doc, m_note, ctx, path, fileName, linksToParse);
+        BlockParser::process(currentLine, stream, doc, m_d->m_note, ctx, path, fileName, linksToParse);
 
         ctx.childIndents().clear();
 
@@ -241,7 +252,7 @@ BlockState FootnoteParser::process(Line &currentLine,
     } else {
         const auto empty = isEmptyLine(currentLine);
 
-        if (m_wasEmptyLine) {
+        if (m_d->m_wasEmptyLine) {
             if (ctx.childIndents().isEmpty()) {
                 ctx.appendChildIndent(4);
             }
@@ -256,11 +267,11 @@ BlockState FootnoteParser::process(Line &currentLine,
 
             if (empty || currentLine.column() >= indentFromColumn(ctx.indentColumnForCheck(false))) {
                 if (!empty) {
-                    m_note->setEndColumn(currentLine.length() - 1);
-                    m_note->setEndLine(currentLine.lineNumber());
+                    m_d->m_note->setEndColumn(currentLine.length() - 1);
+                    m_d->m_note->setEndLine(currentLine.lineNumber());
                 }
 
-                BlockParser::process(currentLine, stream, doc, m_note, ctx, path, fileName, linksToParse);
+                BlockParser::process(currentLine, stream, doc, m_d->m_note, ctx, path, fileName, linksToParse);
 
                 return BlockState::Continue;
             } else {
@@ -270,7 +281,7 @@ BlockState FootnoteParser::process(Line &currentLine,
             }
         } else {
             if (empty) {
-                m_wasEmptyLine = true;
+                m_d->m_wasEmptyLine = true;
             }
 
             const auto child = ctx.childIndents();
@@ -279,7 +290,7 @@ BlockState FootnoteParser::process(Line &currentLine,
             if (check(currentLine, stream, doc, ctx, path, fileName, true) == BlockState::None) {
                 ctx.childIndents() = child;
 
-                BlockParser::process(currentLine, stream, doc, m_note, ctx, path, fileName, linksToParse);
+                BlockParser::process(currentLine, stream, doc, m_d->m_note, ctx, path, fileName, linksToParse);
 
                 return BlockState::Continue;
             } else {
@@ -302,8 +313,8 @@ void FootnoteParser::reset(Context &ctx)
 
 void FootnoteParser::resetOnAllContexts()
 {
-    m_note.reset();
-    m_wasEmptyLine = false;
+    m_d->m_note.reset();
+    m_d->m_wasEmptyLine = false;
 }
 
 bool FootnoteParser::mayBreakParagraph(Line &,
@@ -323,8 +334,8 @@ void FootnoteParser::finish(Line &currentLine,
                             const QString &fileName,
                             QStringList &linksToParse)
 {
-    if (m_note && ctx.children().size() && ctx.children().front().block()) {
-        BlockParser::process(currentLine, stream, doc, m_note, ctx, path, fileName, linksToParse);
+    if (m_d->m_note && ctx.children().size() && ctx.children().front().block()) {
+        BlockParser::process(currentLine, stream, doc, m_d->m_note, ctx, path, fileName, linksToParse);
     }
 }
 
