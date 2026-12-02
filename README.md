@@ -5,7 +5,7 @@
 
 <img src="https://kde.org/stuff/clipart/logo/kde-logo-blue-transparent-source.svg" width="20%" align="right">
 
-`md4qt` is a static C++ library for parsing Markdown.
+`md4qt` is a C++ library for parsing Markdown.
 
 `md4qt` supports CommonMark 0.31.2 Spec, and some GitHub extensions, such as
 tables, footnotes, tasks lists, strikethroughs, LaTeX Maths injections, GitHub's auto-links.
