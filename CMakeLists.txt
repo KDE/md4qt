@@ -16,8 +16,8 @@ option(BUILD_MD2QDOC_APP "Build md2qdoc utility? Default OFF." OFF)
 option(BUILD_SHARED_LIBS "Build the shared library? Default OFF." OFF)
 option(INSTALL_MD4QT "Install md4qt targets? Default ON." ON)
 
-set(QT_MIN_VERSION "6.0")
-set(KF_MIN_VERSION "6.0")
+set(QT_MIN_VERSION "6.8")
+set(KF_MIN_VERSION "6.30")
 
 set(PROJECT_SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR})
 
