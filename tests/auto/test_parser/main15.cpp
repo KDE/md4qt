@@ -127,3 +127,18 @@ TEST_CASE("380")
     REQUIRE(li->items().size() == 1);
     REQUIRE(li->items().at(0)->type() == MD::ItemType::HorizontalLine);
 }
+
+/*
+ # text
+
+ */
+TEST_CASE("381")
+{
+    MD::Parser parser;
+
+    auto doc = parser.parse(QStringLiteral("tests/parser/data/381.md"));
+
+    REQUIRE(doc->isEmpty() == false);
+    REQUIRE(doc->items().size() == 2);
+    REQUIRE(doc->items().at(1)->type() == MD::ItemType::Paragraph);
+}

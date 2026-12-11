@@ -51,7 +51,7 @@ BlockState ATXHeadingParser::check(Line &currentLine,
             currentLine.nextChar();
         }
 
-        if (count && count <= 6 && (currentLine.currentChar().isSpace() || isEmptyLine(currentLine))) {
+        if (count && count <= 6 && (currentLine.currentChar() == s_spaceChar || isEmptyLine(currentLine))) {
             if (checkWithoutProcessing) {
                 currentLine.restoreState();
             } else {
