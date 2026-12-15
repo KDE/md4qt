@@ -185,3 +185,58 @@ TEST_CASE("383")
     REQUIRE(doc->items().at(2)->type() == MD::ItemType::Heading);
     REQUIRE(doc->items().at(3)->type() == MD::ItemType::Paragraph);
 }
+
+/*
+𝐀_foo_
+
+𠀀_foo_
+
+𝟏_foo_
+
+foo𝐀_bar_
+
+𝐀__foo__
+
+𝐀 _foo_
+
+ */
+TEST_CASE("384")
+{
+    MD::Parser parser;
+
+    auto doc = parser.parse(QStringLiteral("tests/parser/data/384.md"));
+
+    REQUIRE(doc->isEmpty() == false);
+    REQUIRE(doc->items().size() == 7);
+
+    auto checkP = [&](int i) {
+        REQUIRE(doc->items().at(i)->type() == MD::ItemType::Paragraph);
+        auto p = static_cast<MD::Paragraph *>(doc->items().at(i).get());
+        REQUIRE(p->items().size() == 1);
+        REQUIRE(p->items().at(0)->type() == MD::ItemType::Text);
+        auto t = static_cast<MD::Text *>(p->items().at(0).get());
+        REQUIRE(t->opts() == 0);
+    };
+
+    checkP(1);
+    checkP(2);
+    checkP(3);
+    checkP(4);
+    checkP(5);
+
+    REQUIRE(doc->items().at(6)->type() == MD::ItemType::Paragraph);
+    auto p = static_cast<MD::Paragraph *>(doc->items().at(6).get());
+    REQUIRE(p->items().size() == 2);
+
+    {
+        REQUIRE(p->items().at(0)->type() == MD::ItemType::Text);
+        auto t = static_cast<MD::Text *>(p->items().at(0).get());
+        REQUIRE(t->opts() == 0);
+    }
+
+    {
+        REQUIRE(p->items().at(1)->type() == MD::ItemType::Text);
+        auto t = static_cast<MD::Text *>(p->items().at(1).get());
+        REQUIRE(t->opts() == MD::ItalicText);
+    }
+}
