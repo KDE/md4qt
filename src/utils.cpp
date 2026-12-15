@@ -872,6 +872,10 @@ bool isClosed(Line &line,
                 } else {
                     continue;
                 }
+            } else if (line.prevChar() == s_questionMarkChar) {
+                if (line.currentChar() == s_greaterSignChar) {
+                    return true;
+                }
             }
 
             line.nextChar();

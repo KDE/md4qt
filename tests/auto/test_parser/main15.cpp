@@ -142,3 +142,46 @@ TEST_CASE("381")
     REQUIRE(doc->items().size() == 2);
     REQUIRE(doc->items().at(1)->type() == MD::ItemType::Paragraph);
 }
+
+/*
+<?>
+# heading
+
+ *emphasis*
+
+ */
+TEST_CASE("382")
+{
+    MD::Parser parser;
+
+    auto doc = parser.parse(QStringLiteral("tests/parser/data/382.md"));
+
+    REQUIRE(doc->isEmpty() == false);
+    REQUIRE(doc->items().size() == 4);
+    REQUIRE(doc->items().at(1)->type() == MD::ItemType::RawHtml);
+    REQUIRE(doc->items().at(2)->type() == MD::ItemType::Heading);
+    REQUIRE(doc->items().at(3)->type() == MD::ItemType::Paragraph);
+}
+
+/*
+text <?>
+# heading
+
+ *emphasis*
+ *
+ */
+TEST_CASE("383")
+{
+    MD::Parser parser;
+
+    auto doc = parser.parse(QStringLiteral("tests/parser/data/383.md"));
+
+    REQUIRE(doc->isEmpty() == false);
+    REQUIRE(doc->items().size() == 4);
+    REQUIRE(doc->items().at(1)->type() == MD::ItemType::Paragraph);
+    auto p = static_cast<MD::Paragraph *>(doc->items().at(1).get());
+    REQUIRE(p->items().size() == 1);
+    REQUIRE(p->items().at(0)->type() == MD::ItemType::Text);
+    REQUIRE(doc->items().at(2)->type() == MD::ItemType::Heading);
+    REQUIRE(doc->items().at(3)->type() == MD::ItemType::Paragraph);
+}

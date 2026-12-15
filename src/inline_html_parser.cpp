@@ -93,9 +93,10 @@ inline bool pushIfClosed(const QString &html,
                          qsizetype startPos,
                          qsizetype startLine,
                          Line &line,
-                         InlineContext &ctx)
+                         InlineContext &ctx,
+                         qsizetype minLength = -1)
 {
-    if (html.endsWith(endString)) {
+    if (html.endsWith(endString) && (minLength > 0 ? html.length() >= minLength : true)) {
         makeInlineHtml(html, startPos, startLine, line.position(), line.lineNumber(), ctx);
 
         line.nextChar();
@@ -199,7 +200,9 @@ bool InlineHtmlParser::check(Line &line,
                     }
                 }
             } else if (tag.startsWith(s_questionMarkChar)) {
-                if (pushIfClosed(html, s_processInstructionEndString, startPos, startLine, line, ctx)) {
+                static const qsizetype s_minLength = 5;
+
+                if (pushIfClosed(html, s_processInstructionEndString, startPos, startLine, line, ctx, s_minLength)) {
                     return true;
                 }
 
@@ -211,11 +214,15 @@ bool InlineHtmlParser::check(Line &line,
                         if (line.currentChar() == s_greaterSignChar && line.prevChar() == s_questionMarkChar) {
                             html.append(line.slicedCopy(pos, line.position() - pos + 1));
 
-                            makeInlineHtml(html, startPos, startLine, line.position(), line.lineNumber(), ctx);
+                            if (html.length() >= s_minLength) {
+                                makeInlineHtml(html, startPos, startLine, line.position(), line.lineNumber(), ctx);
 
-                            line.nextChar();
+                                line.nextChar();
 
-                            return true;
+                                return true;
+                            } else {
+                                html.clear();
+                            }
                         }
 
                         line.nextChar();
