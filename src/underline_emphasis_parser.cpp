@@ -29,23 +29,21 @@ const QChar &UnderlineEmphasisParser::symbol() const
     return m_d->m_symbol;
 }
 
-inline bool isLetterOrNumber(const QChar &c)
+inline bool isAlphaNumeric(const QChar &c)
 {
-    return (c.isLetterOrNumber() || c.isHighSurrogate() || c.isLowSurrogate());
+    return (c.isLetterOrNumber() || c.isSurrogate() || c.isMark() || c.category() == QChar::Other_Format);
 }
 
 bool UnderlineEmphasisParser::isLeftFlanking(const QChar &before,
                                              const QChar &after) const
 {
-    return AsteriskEmphasisParser::isLeftFlanking(before, after)
-        && !(isLetterOrNumber(before) && isLetterOrNumber(after));
+    return AsteriskEmphasisParser::isLeftFlanking(before, after) && !(isAlphaNumeric(before) && isAlphaNumeric(after));
 }
 
 bool UnderlineEmphasisParser::isRightFlanking(const QChar &before,
                                               const QChar &after) const
 {
-    return AsteriskEmphasisParser::isRightFlanking(before, after)
-        && !(isLetterOrNumber(before) && isLetterOrNumber(after));
+    return AsteriskEmphasisParser::isRightFlanking(before, after) && !(isAlphaNumeric(before) && isAlphaNumeric(after));
 }
 
 } /* namespace MD */
